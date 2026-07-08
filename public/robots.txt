@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jtech-co.github.io/Neat-Cable/sitemap.xml

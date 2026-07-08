@@ -1,0 +1,18 @@
+{
+  "name": "Neat-Cable — Server Cable Management Puzzle",
+  "short_name": "Neat-Cable",
+  "description": "Untangle the server room. A skeuomorphic cable-management physics puzzle with 50 procedurally generated stages.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0d0f12",
+  "theme_color": "#0d0f12",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

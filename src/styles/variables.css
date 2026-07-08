@@ -1,0 +1,22 @@
+/* ---------------------------------------------------------------------------
+ * DOM UI shell tokens (Design Whitepaper §5.1 D / §5.2).
+ * The game canvas itself uses procedural colors — these variables style only
+ * the restrained DOM shell around it (menu, HUD, result, settings).
+ * ------------------------------------------------------------------------- */
+:root {
+  --bg: #0d0f12;
+  --panel: #15181d;
+  --line: #2a2f37;
+  --text: #e7ebf0;
+  --text-dim: #8b94a3;
+  --accent: #e6a13c;
+  --danger: #e5484d;
+  --ok: #3ecf8e;
+
+  /* Max two families: mono for numerals/HUD, neutral sans for body/buttons. */
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-sans: 'Inter', system-ui, 'Segoe UI', -apple-system, sans-serif;
+
+  --radius: 10px;
+  --hud-h: 52px;
+}
