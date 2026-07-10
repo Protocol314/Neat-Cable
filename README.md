@@ -92,7 +92,7 @@ No environment variables, no server code, no third-party requests (fonts fall ba
 
 The bundle ships with OG/Twitter cards, JSON-LD (`VideoGame`), `og.jpg` (1200×630, rendered by the game itself), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest` — all pointing at the canonical `https://jtech-co.github.io/Neat-Cable/`. If the game moves to a custom domain, update the canonical/OG URLs in `index.html`, `public/sitemap.xml`, and `public/robots.txt`.
 
-Analytics snippets belong in the marked `TRACKING CODES SLOT` comment in `index.html` `<head>`.
+**Analytics & CSP.** GA4 (`G-22R90BEVZT`) is wired via `public/init-ga.js` — external (no inline scripts) and self-disabled off the production host, so localhost runs never pollute the property. The `<head>` ships a strict `Content-Security-Policy` meta (`script-src 'self' + googletagmanager` only); when adding another tracker, extend `script-src`/`connect-src`/`img-src` in the same commit. Dev HMR gets `ws:` in connect-src through a serve-only Vite plugin — the built policy is untouched.
 
 ## Architecture
 

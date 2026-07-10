@@ -88,7 +88,7 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 번들에는 OG/트위터 카드, JSON-LD(`VideoGame`), 게임 자체 렌더러로 생성한 `og.jpg`(1200×630), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`가 포함되어 있고, 모두 표준 URL `https://jtech-co.github.io/Neat-Cable/` 기준으로 설정되어 있습니다. 커스텀 도메인으로 이전하면 `index.html`·`public/sitemap.xml`·`public/robots.txt`의 URL만 갱신하면 됩니다.
 
-애널리틱스 스니펫은 `index.html` `<head>`의 `TRACKING CODES SLOT` 주석 위치에 넣습니다.
+**애널리틱스 & CSP.** GA4(`G-22R90BEVZT`)는 `public/init-ga.js`로 연결됩니다 — 외부 파일이라 인라인 스크립트가 없고, 프로덕션 호스트가 아니면 스스로 비활성화되어 localhost 실행이 속성을 오염시키지 않습니다. `<head>`에는 엄격한 `Content-Security-Policy` 메타(`script-src 'self' + googletagmanager`만 허용)가 포함되어 있으며, 다른 트래커를 추가할 때는 같은 커밋에서 CSP의 `script-src`/`connect-src`/`img-src`를 함께 확장해야 합니다. 개발 HMR용 `ws:`는 serve 전용 Vite 플러그인으로만 주입되고 빌드 결과물의 정책은 그대로입니다.
 
 ## 아키텍처
 
