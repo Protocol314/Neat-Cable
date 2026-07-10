@@ -372,11 +372,28 @@ h1, h2, h3, p { margin: 0; }
   .hud__progress { display: none; }
 }
 @media (max-width: 640px) {
-  .hud { gap: 6px; padding: 0 8px; }
+  .hud { gap: 5px; padding: 0 8px; }
   .hud__sub { display: none; }
   .hud__timer { font-size: 15px; }
-  .hud .btn--small { padding: 5px 9px; font-size: 12px; }
+  /* comfortable touch targets (≥42px) without widening the bar */
+  .hud .btn--small {
+    padding: 4px 9px;
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .hud__badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 8px;
+  }
   .hint-bar { display: none; }
   .level-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .screen { padding: 20px 12px 36px; }
+}
+
+/* respect reduced-motion users: no leave-fade, no micro-transitions */
+@media (prefers-reduced-motion: reduce) {
+  .page-leave { transition: none; }
+  .btn, .toggle, .toggle::after, .menu__gh, .level-card { transition: none; }
 }

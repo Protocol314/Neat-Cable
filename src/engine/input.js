@@ -218,8 +218,22 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     refreshWorldPointer();
   }
 
+  /**
+   * Abort a drag WITHOUT running the seat machine — a second finger means
+   * the player wants to pinch-zoom, not plug the cable wherever it happens
+   * to hover.
+   */
+  function cancelDrag() {
+    const grabbed = st.grabbed;
+    st.grabbed = null;
+    st.snapPort = null;
+    if (!grabbed) return;
+    game.dropFree(grabbed.cable, grabbed.end, null);
+    callbacks.onSeatResult?.('drop', grabbed.cable, null);
+  }
+
   function enterPinch() {
-    if (st.mode === 'drag') release();
+    if (st.mode === 'drag') cancelDrag();
     st.mode = 'pinch';
     st.panLast = null;
     const pts = [...st.pointers.values()];
@@ -263,6 +277,10 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
    */
   function update() {
     if (st.frozen || st.mode !== 'drag' || !st.grabbed) return;
+
+    // The camera can move without a pointermove (minimap jump, edge pan) —
+    // re-derive the world position of the (screen-fixed) pointer every step.
+    refreshWorldPointer();
 
     let dx = 0, dy = 0;
     if (st.pointer.sx < EDGE_PAN_MARGIN) dx = -EDGE_PAN_SPEED;

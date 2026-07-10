@@ -1,6 +1,8 @@
 # Build & deploy to GitHub Pages on every push to main.
 # Static SPA — no server, no secrets. `vite.config.js` uses base './' so the
 # bundle works under the /Neat-Cable/ project path out of the box.
+# Actions are pinned to commit SHAs (supply-chain hardening); the trailing
+# comment records the tag each SHA was resolved from.
 name: Deploy to GitHub Pages
 
 on:
@@ -21,15 +23,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test # 50 levels × 2 modes validation + gameplay integration
+      - run: npm test # level validation + gameplay + storage-corruption suites
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: dist
 
@@ -41,4 +43,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

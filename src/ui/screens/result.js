@@ -138,6 +138,8 @@ export function mount(root) {
 
   return () => {
     if (cardUrl) URL.revokeObjectURL(cardUrl);
+    // drop the ~5MB card canvas + blob once the screen is gone
+    if (session.get().lastResult === r) session.set({ lastResult: null });
   };
 }
 

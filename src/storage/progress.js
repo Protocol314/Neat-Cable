@@ -28,14 +28,46 @@ function write(key, val) {
   }
 }
 
-let progress = read(PROGRESS_KEY, { v: 1, levels: {} });
-if (!progress || progress.v !== 1 || typeof progress.levels !== 'object') {
-  progress = { v: 1, levels: {} };
+/**
+ * Rebuild a guaranteed-clean progress tree from whatever is in storage.
+ * localStorage is user-editable: `levels: null`, primitive buckets, arrays —
+ * anything unexpected is dropped instead of crashing the level select or
+ * silently losing a win (both reproduced before this guard existed).
+ */
+function sanitizeProgress(raw) {
+  const clean = { v: 1, levels: {} };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  const levels = raw.levels;
+  if (!levels || typeof levels !== 'object' || Array.isArray(levels)) return clean;
+  for (const [id, lv] of Object.entries(levels)) {
+    if (!lv || typeof lv !== 'object' || Array.isArray(lv)) continue;
+    const out = {};
+    for (const mode of ['cleaning', 'plugging']) {
+      const md = lv[mode];
+      if (!md || typeof md !== 'object' || Array.isArray(md)) continue;
+      const bucket = { color: null, mono: null };
+      for (const key of ['color', 'mono']) {
+        const v = md[key];
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) bucket[key] = Math.round(v);
+        else if (v === true) bucket[key] = true;
+      }
+      if (bucket.color != null || bucket.mono != null) out[mode] = bucket;
+    }
+    if (Object.keys(out).length) clean.levels[id] = out;
+  }
+  return clean;
 }
 
+let progress = sanitizeProgress(read(PROGRESS_KEY, null));
+
 /** @typedef {{sound: boolean, labels: boolean, tags: boolean}} Settings */
+const rawSettings = read(SETTINGS_KEY, {});
 /** @type {Settings} */
-let settings = { sound: true, labels: true, tags: true, ...read(SETTINGS_KEY, {}) };
+let settings = {
+  sound: typeof rawSettings?.sound === 'boolean' ? rawSettings.sound : true,
+  labels: typeof rawSettings?.labels === 'boolean' ? rawSettings.labels : true,
+  tags: typeof rawSettings?.tags === 'boolean' ? rawSettings.tags : true,
+};
 
 // ---- best times ------------------------------------------------------------
 
@@ -64,8 +96,7 @@ export function isClearedBucket(levelId, mode, mono) {
  * Record an untimed clear (Plugging) — stores `true`, never a time.
  */
 export function markCleared(levelId, mode, mono) {
-  const lv = (progress.levels[levelId] ||= {});
-  const md = (lv[mode] ||= { color: null, mono: null });
+  const md = bucketFor(levelId, mode);
   const key = mono ? 'mono' : 'color';
   if (md[key] == null) {
     md[key] = true;
@@ -73,16 +104,28 @@ export function markCleared(levelId, mode, mono) {
   }
 }
 
+/** Bucket accessor that repairs any non-object slot in place. */
+function bucketFor(levelId, mode) {
+  let lv = progress.levels[levelId];
+  if (!lv || typeof lv !== 'object' || Array.isArray(lv)) {
+    lv = progress.levels[levelId] = {};
+  }
+  let md = lv[mode];
+  if (!md || typeof md !== 'object' || Array.isArray(md)) {
+    md = lv[mode] = { color: null, mono: null };
+  }
+  return md;
+}
+
 /**
  * Store a time if it beats the bucket's best.
  * @returns {boolean} true if this run is a new record
  */
 export function saveBest(levelId, mode, mono, timeMs) {
-  const lv = (progress.levels[levelId] ||= {});
-  const md = (lv[mode] ||= { color: null, mono: null });
+  const md = bucketFor(levelId, mode);
   const key = mono ? 'mono' : 'color';
   const prev = md[key];
-  const isRecord = prev == null || timeMs < prev;
+  const isRecord = typeof prev !== 'number' || timeMs < prev;
   if (isRecord) {
     md[key] = Math.round(timeMs);
     write(PROGRESS_KEY, progress);

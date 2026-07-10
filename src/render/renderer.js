@@ -261,14 +261,20 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
     }
   }
 
-  /** Constant-screen-size label readout above the snap candidate. */
+  /**
+   * Constant-screen-size label readout next to the snap candidate.
+   * Drawn on the side OPPOSITE the socket's exit direction so it never
+   * fights the connector tag (e.g. quantum top-flange ports exit upward
+   * → the readout goes below).
+   */
   function drawSnapReadout(ctx, port, zoom) {
     if (!port.label) return;
     const size = 13 / zoom;
+    const exitsUp = Math.sin(port.angle) < 0;
     ctx.font = `700 ${size}px ${MONO_FONT}`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    const y = port.y - 16 / zoom;
+    ctx.textBaseline = exitsUp ? 'top' : 'bottom';
+    const y = exitsUp ? port.y + 16 / zoom : port.y - 16 / zoom;
     ctx.lineWidth = 3.5 / zoom;
     ctx.strokeStyle = 'rgba(11,13,16,0.9)';
     ctx.strokeText(port.label, port.x, y);

@@ -80,7 +80,18 @@ function leaveTo(url) {
   document.body.appendChild(veil);
   requestAnimationFrame(() => veil.classList.add('on'));
   setTimeout(() => { window.location.href = url; }, 230);
+  // if navigation never happens (offline, blocked), don't stay veiled
+  setTimeout(() => veil.remove(), 4000);
 }
+
+// Back/forward-cache restores the page WITH the opaque veil still attached —
+// strip any leftovers so returning via the browser Back button isn't a blank
+// screen.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) {
+    document.querySelectorAll('.page-leave').forEach((n) => n.remove());
+  }
+});
 
 function btn(text, cls, onClick) {
   const b = document.createElement('button');
