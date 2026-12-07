@@ -266,6 +266,8 @@ h1, h2, h3, p { margin: 0; }
   cursor: crosshair;
 }
 
+.play-zoom { display: none; }
+
 .loading-veil {
   position: absolute;
   inset: 0;
@@ -378,6 +380,21 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 640px), (pointer: coarse) {
   .hint-bar__desktop { display: none; }
   .hint-bar__touch { display: inline; }
+  .play-zoom:not([hidden]) {
+    position: absolute;
+    right: 12px;
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--play-map-clearance, 0px));
+    z-index: 9;
+    display: flex;
+    gap: 6px;
+  }
+  .play-zoom .btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 21px;
+    touch-action: manipulation;
+  }
 }
 @media (max-width: 640px) {
   .hud { gap: 5px; padding: 0 8px; }

@@ -52,6 +52,7 @@ export function mount(root, params = {}) {
   const host = document.createElement('div');
   host.className = 'play-root';
   root.appendChild(host);
+  const compactView = window.matchMedia('(max-width: 640px), (pointer: coarse)');
 
   const veil = document.createElement('div');
   veil.className = 'loading-veil';
@@ -66,7 +67,8 @@ export function mount(root, params = {}) {
   let finished = false;
   let game = null, camera = null, renderer = null, input = null, loop = null;
   let hud = null, timer = null, picker = null;
-  let mmCanvas = null, mmCtx = null, mmMap = null, mmH = 120;
+  let zoomControls = null;
+  let mmCanvas = null, mmCtx = null, mmMap = null, mmW = MM_W, mmH = 120;
   let resizeTimer = 0;
   let fitted = false; // the initial view was set against a real viewport
   let workArea = null;
@@ -114,6 +116,7 @@ export function mount(root, params = {}) {
       getMono: () => session.get().monochrome,
       lesson,
       courseGroup: spec.courseGroup,
+      compactView,
       settings,
     });
     game.onStaticChange = () => renderer.markStatic();
@@ -174,6 +177,7 @@ export function mount(root, params = {}) {
     const needMini = !lesson && spec.courseGroup !== 'maker' && (TIER_PARAMS[spec.tier].minimap
       || game.level.world.w / Math.max(1, host.clientWidth) > 2.4);
     if (needMini) buildMinimap();
+    buildZoomControls();
 
     window.addEventListener('resize', onResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
@@ -184,17 +188,10 @@ export function mount(root, params = {}) {
   }
 
   function buildMinimap() {
-    const world = game.level.world;
-    mmH = Math.max(70, Math.min(150, Math.round((MM_W * world.h) / world.w)));
     mmCanvas = document.createElement('canvas');
     mmCanvas.className = 'minimap';
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    mmCanvas.width = MM_W * dpr;
-    mmCanvas.height = mmH * dpr;
-    mmCanvas.style.width = `${MM_W}px`;
-    mmCanvas.style.height = `${mmH}px`;
     mmCtx = mmCanvas.getContext('2d');
-    mmCtx.scale(dpr, dpr);
+    resizeMinimap();
     const jump = (e) => {
       if (!mmMap) return;
       const r = mmCanvas.getBoundingClientRect();
@@ -211,6 +208,36 @@ export function mount(root, params = {}) {
     host.appendChild(mmCanvas);
   }
 
+  function resizeMinimap() {
+    const world = game.level.world;
+    mmW = compactView.matches ? Math.max(90, Math.min(MM_W, host.clientWidth - 200)) : MM_W;
+    mmH = Math.max(compactView.matches ? 58 : 70, Math.min(150, Math.round((mmW * world.h) / world.w)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    mmCanvas.width = mmW * dpr;
+    mmCanvas.height = mmH * dpr;
+    mmCanvas.style.width = `${mmW}px`;
+    mmCanvas.style.height = `${mmH}px`;
+    host.style.setProperty('--play-map-clearance', `${mmH + 8}px`);
+    mmCtx.scale(dpr, dpr);
+  }
+
+  function buildZoomControls() {
+    zoomControls = document.createElement('div');
+    zoomControls.className = 'play-zoom';
+    zoomControls.setAttribute('role', 'group');
+    zoomControls.setAttribute('aria-label', 'Board zoom');
+    for (const [symbol, label, factor] of [['−', 'Zoom out', 1 / 1.55], ['+', 'Zoom in', 1.55]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = symbol;
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', () => camera.zoomAt(camera.vw / 2, camera.vh / 2, factor));
+      zoomControls.appendChild(button);
+    }
+    host.appendChild(zoomControls);
+  }
+
   function stepFn(dt) {
     input.update();
     game.step(dt);
@@ -218,7 +245,8 @@ export function mount(root, params = {}) {
 
   function fitInitialView() {
     camera.fitWorld(game.level.world);
-    if (workArea) camera.fitRegion(workArea);
+    // Leave initially visible ports outside the drag edge-pan zone.
+    if (workArea) camera.fitRegion(workArea, compactView.matches ? { left: 48, right: 48 } : undefined);
     fitted = host.clientWidth > 2 && host.clientHeight > 2;
   }
 
@@ -239,7 +267,7 @@ export function mount(root, params = {}) {
     }
     renderer.render(now);
     if (timed) hud.setTimer(formatMs(timer.elapsed()));
-    if (mmCtx) mmMap = drawMinimap(mmCtx, MM_W, mmH, game.level, camera);
+    if (mmCtx) mmMap = drawMinimap(mmCtx, mmW, mmH, game.level, camera);
   }
 
   function doReset() {
@@ -257,6 +285,7 @@ export function mount(root, params = {}) {
     sfx('chime');
     const timeMs = timed ? timer.elapsed() : null;
     picker?.hide();
+    zoomControls.hidden = true;
     const clearStatus = document.createElement('p');
     clearStatus.className = 'play-clear';
     clearStatus.setAttribute('role', 'status');
@@ -296,6 +325,7 @@ export function mount(root, params = {}) {
       if (disposed || !renderer) return;
       const sizeChanged = host.clientWidth !== camera.vw || host.clientHeight !== camera.vh;
       renderer.resize();
+      if (mmCanvas) resizeMinimap();
       if (sizeChanged && (!fitted || focusWorkspace)) fitInitialView();
     }, 120);
   }

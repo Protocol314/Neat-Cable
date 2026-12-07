@@ -164,9 +164,11 @@ function hasClear(records, levelKey, mode) {
   return PALETTES.some(palette => records.has(bucketKey(levelKey, mode, palette)));
 }
 
-/** Cleaning completion on the current course layout, in either palette. */
+/** Cleaning completion in either palette; authored course boards retain their clears after a revision. */
 export function isCourseCleared(levelId) {
-  return hasClear(readProgress(), courseKey(levelId, 'cleaning'), 'cleaning');
+  const records = readProgress();
+  return hasClear(records, courseKey(levelId, 'cleaning'), 'cleaning')
+    || (!!getLevel(levelId)?.courseGroup && hasClear(records, levelId, 'cleaning'));
 }
 
 /** Check one exact layout, mode, and palette. */

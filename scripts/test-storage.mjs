@@ -92,6 +92,17 @@ test('invalid storage and settings values are repaired without editing v1', asyn
   assert.deepEqual((await fresh()).getSettings(), { sound: false, labels: false, tags: true });
 });
 
+test('revised course boards retain clears and separate old and current best times', async () => {
+  const firstLayout = PROGRESS + 'initial:course-13:cleaning:color:800';
+  const { store } = storage({ [firstLayout]: '1' });
+  const p = await fresh();
+  assert.equal(p.isCourseCleared('course-13'), true);
+  assert.equal(p.getBest('course-13', 'cleaning', false), null);
+  assert.equal(p.saveBest('course-13', 'cleaning', false, 1300), true);
+  assert.equal(p.getBest('course-13', 'cleaning', false), 1300);
+  assert.equal(store.get(firstLayout), '1');
+});
+
 test('reset stays reset on reload even when legacy progress still exists', async () => {
   const legacy = legacyProgress({ 'easy-01': { cleaning: { color: 30 } } });
   const { store } = storage({ [LEGACY_PROGRESS]: legacy });

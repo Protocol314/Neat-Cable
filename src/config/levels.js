@@ -91,7 +91,7 @@ export const LEVELS = [
 
 /** @type {LevelSpec[]} */
 const COURSE_ADDITIONS = [
-  { id: 'course-13', tier: 'easy', index: 4, title: 'Split Display', seed: 66103, sceneTemplateId: 'course-split-display', cableCount: 3, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Match the display letter as well as the socket number.' },
+  { id: 'course-13', tier: 'easy', index: 4, title: 'Split Display', seed: 66103, sceneTemplateId: 'course-split-display', cableCount: 3, recordRevision: 2, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Both displays lead to the mini PC. Match each tag to its port number.' },
   { id: 'course-14', tier: 'easy', index: 5, title: 'Desk Dock', seed: 66221, sceneTemplateId: 'course-desk-dock', cableCount: 4, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Use the socket shape to tell data and power apart.' },
   { id: 'course-15', tier: 'easy', index: 6, title: 'Desk Handoff', seed: 66301, sceneTemplateId: 'course-desk-handoff', cableCount: 4, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Trace each cable to the right device before comparing socket labels.' },
 
@@ -105,14 +105,14 @@ const COURSE_ADDITIONS = [
   { id: 'course-18', tier: 'hard', index: 13, title: 'Rack Intake', seed: 66601, sceneTemplateId: 'course-rack-intake', cableCount: 8, courseGroup: 'rack', scrambleCycle: 0, courseHint: 'Find the right rack module before reading its individual socket labels.' },
   { id: 'course-08', tier: 'hard', index: 14, title: 'Rack Service', seed: 65521, sceneTemplateId: 'course-rack-service', cableCount: 8, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Follow the port IDs across the numbered rack modules.' },
   { id: 'course-09', tier: 'hard', index: 15, title: 'Patch and Power', seed: 65617, sceneTemplateId: 'course-patch-power', cableCount: 10, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Work through one port bank at a time, from data to power.' },
-  { id: 'course-19', tier: 'hard', index: 16, title: 'Optical Patch', seed: 66703, sceneTemplateId: 'course-optical-patch', cableCount: 11, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The optical switch uses both network and fiber sockets. Check the connector shape first.' },
+  { id: 'course-19', tier: 'hard', index: 16, title: 'Optical Patch', seed: 66703, sceneTemplateId: 'course-optical-patch', cableCount: 11, recordRevision: 2, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The optical switch uses both network and fiber sockets. Check the connector shape first.' },
   { id: 'course-20', tier: 'hard', index: 17, title: 'Cross Rack', seed: 66809, sceneTemplateId: 'course-cross-rack', cableCount: 12, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The correct socket may be on the other rack. Check the device letter before the number.' },
   { id: 'course-10', tier: 'hard', index: 18, title: 'Rack Uplink', seed: 65701, sceneTemplateId: 'course-rack-uplink', cableCount: 14, courseGroup: 'rack', scrambleCycle: 3, courseHint: 'One loose end is enough to free a three-port cycle.' },
 
   { id: 'course-11', tier: 'insane', index: 19, title: 'Beam Alignment', seed: 65809, sceneTemplateId: 'course-beam-alignment', cableCount: 12, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace links between the microscope and its service equipment.' },
-  { id: 'course-21', tier: 'insane', index: 20, title: 'Service Console', seed: 66923, sceneTemplateId: 'course-service-console', cableCount: 13, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Separate the instrument links from the bench links before tracing each label.' },
+  { id: 'course-21', tier: 'insane', index: 20, title: 'Service Console', seed: 66923, sceneTemplateId: 'course-service-console', cableCount: 13, recordRevision: 2, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Separate the instrument links from the bench links before tracing each label.' },
   { id: 'course-22', tier: 'insane', index: 21, title: 'Fiber Bench', seed: 67003, sceneTemplateId: 'course-fiber-bench', cableCount: 15, courseGroup: 'research', scrambleCycle: 3, courseHint: 'The rack has two kinds of optical equipment. Read the port IDs to confirm the endpoint.' },
-  { id: 'course-12', tier: 'insane', index: 22, title: 'Cryostat Control', seed: 65921, sceneTemplateId: 'course-cryostat-control', cableCount: 18, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Follow the cryostat service ports across equipment groups.' },
+  { id: 'course-12', tier: 'insane', index: 22, title: 'Cryostat Control', seed: 65921, sceneTemplateId: 'course-cryostat-control', cableCount: 17, recordRevision: 2, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Follow the cryostat service ports across equipment groups.' },
   { id: 'course-23', tier: 'insane', index: 23, title: 'Twin Instruments', seed: 67111, sceneTemplateId: 'course-twin-instruments', cableCount: 19, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace one instrument at a time across the shared rack.' },
   { id: 'course-24', tier: 'insane', index: 24, title: 'Cold Start Audit', seed: 67211, sceneTemplateId: 'course-cold-start-audit', cableCount: 20, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Free the blocked cycle, then clear one bank of sockets at a time.' },
 ];

@@ -65,7 +65,7 @@ An optional **Monochrome** palette removes all color cues for a much harder run 
 | Release near a compatible port | Seat (snap + magnetic easing) |
 | Tap a connector and then a port / open Choose connections | Select and route by pointer or keyboard |
 | Drag empty space / Space + drag / right-drag | Pan camera |
-| Mouse wheel / pinch | Zoom (to cursor) |
+| Mouse wheel / pinch / mobile `+` and `−` | Zoom the board |
 | `R` | Reset level |
 | Minimap click (large tiers) | Jump the camera |
 
@@ -95,7 +95,7 @@ The game serves its assets from the same origin and uses system fonts. The produ
 
 ### Progress and sharing
 
-The game keeps progress, best times, and settings in the browser on the current site. It imports compatible clears, records, and preferences from the older storage format without editing it. **Settings → Reset** clears the current version's progress and keeps preferences. The game uses no account, advertising cookies, or analytics scripts.
+The game keeps progress, best times, and settings in the browser on the current site. It imports compatible clears, records, and preferences from the older storage format without editing it. When a stage's layout changes, its existing clear still counts and the revised layout tracks a separate personal best. **Settings → Reset** clears the current version's progress and keeps preferences. The game uses no account, advertising cookies, or analytics scripts.
 
 Cloudflare serves the game and handles the network requests needed to deliver it. [Cloudflare privacy information](https://www.cloudflare.com/privacypolicy/)
 

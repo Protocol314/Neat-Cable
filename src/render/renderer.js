@@ -30,13 +30,13 @@ import { glowDot, MONO_FONT } from './lighting.js';
  *   getMono: () => boolean,
  *   lesson?: 'connect'|'match-labels'|'free-port'|null,
  *   courseGroup?: 'maker'|'rack'|'research',
+ *   compactView?: MediaQueryList,
  *   settings: {labels: boolean, tags: boolean},
  * }} opts
  */
-export function createRenderer({ mount, game, camera, getInput, getMono, lesson = null, courseGroup, settings }) {
+export function createRenderer({ mount, game, camera, getInput, getMono, lesson = null, courseGroup, compactView, settings }) {
   const level = game.level;
   const readableTags = lesson === 'match-labels' || lesson === 'free-port';
-  const benchTags = readableTags || courseGroup === 'maker';
   const showTag = readableTags || settings.tags;
   const lessonPorts = readableTags ? level.cables.map((cable) => level.portsById.get(cable.portBId)) : [];
   invalidateDeviceSprites();
@@ -134,6 +134,9 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     const input = getInput();
     const zoom = camera.zoom;
     const portsById = level.portsById;
+    const compact = compactView?.matches;
+    const benchTags = readableTags || courseGroup === 'maker' || (compact && courseGroup === 'desk');
+    const readouts = compact ? [] : null;
 
     // ---- scene layer (cached) ----------------------------------------------
     if (sceneDirty) {
@@ -192,19 +195,19 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       for (const target of lessonPorts) {
         if (target === input.snapPort || !portInView(target, view)) continue;
         const blocked = target.occupiedBy && target.occupiedBy !== target.correctCableId;
-        drawSnapReadout(ctx, target, zoom, blocked ? '#ff858b' : '#e6a13c');
+        queueReadout(ctx, target, zoom, readouts, blocked ? '#ff858b' : '#e6a13c');
       }
     } else if (guidedCable && !game.won) {
       for (const target of game.remainingTargets(guidedCable)) {
         if (target === input.snapPort) continue;
         drawPortOverlay(ctx, target, 'hover', now);
-        if ((lesson === 'connect' || courseGroup) && !input.snapPort) drawSnapReadout(ctx, target, zoom);
+        if ((lesson === 'connect' || courseGroup) && !input.snapPort) queueReadout(ctx, target, zoom, readouts);
       }
     }
     // snap candidate glow ring + zoomed label readout
     if (input.snapPort) {
       drawPortOverlay(ctx, input.snapPort, 'snap', now);
-      drawSnapReadout(ctx, input.snapPort, zoom);
+      queueReadout(ctx, input.snapPort, zoom, readouts);
     }
 
     // Draw the grabbed cable last so it sits above the other awake cables.
@@ -242,6 +245,10 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     }
 
     drawLeds(ctx, now, view, zoom);
+    if (readouts?.length) {
+      const placed = [];
+      for (const [port, color] of readouts) drawSnapReadout(ctx, port, zoom, color, placed);
+    }
 
     // win brightening
     if (brightness > 0) {
@@ -282,19 +289,49 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
    * fights the connector tag (e.g. quantum top-flange ports exit upward
    * → the readout goes below).
    */
-  function drawSnapReadout(ctx, port, zoom, color = '#e6a13c') {
+  function queueReadout(ctx, port, zoom, readouts, color = '#e6a13c') {
+    if (readouts) readouts.push([port, color]);
+    else drawSnapReadout(ctx, port, zoom, color);
+  }
+
+  function drawSnapReadout(ctx, port, zoom, color, placed) {
     if (!port.label) return;
     const size = 13 / zoom;
     const exitsUp = Math.sin(port.angle) < 0;
     ctx.font = `700 ${size}px ${MONO_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = exitsUp ? 'top' : 'bottom';
-    const y = exitsUp ? port.y + 16 / zoom : port.y - 16 / zoom;
+    let x = port.x;
+    let y = port.y + (exitsUp ? 16 : -16) / zoom;
+    if (placed) {
+      const screen = camera.worldToScreen(port.x, port.y);
+      if (screen.x < 0 || screen.x > camera.vw || screen.y < 0 || screen.y > camera.vh) return;
+      const halfW = ctx.measureText(port.label).width * zoom / 2 + 5;
+      const labelX = Math.min(camera.vw - halfW, Math.max(halfW, screen.x));
+      const side = exitsUp ? 1 : -1;
+      const candidates = [20 * side, -20 * side, 39 * side, -39 * side]
+        .map((dy) => Math.max(106, Math.min(camera.vh - 30, screen.y + dy)));
+      const labelY = candidates.find((yy) => placed.every((other) => (
+        Math.abs(labelX - other.x) >= halfW + other.halfW || Math.abs(yy - other.y) >= 17
+      )));
+      if (labelY === undefined) return;
+      placed.push({ x: labelX, y: labelY, halfW });
+      ({ x, y } = camera.screenToWorld(labelX, labelY));
+      ctx.textBaseline = 'middle';
+      if (Math.abs(labelX - screen.x) > 4 || Math.abs(labelY - screen.y) > 24) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1 / zoom;
+        ctx.beginPath();
+        ctx.moveTo(port.x, port.y);
+        ctx.lineTo(x, y + Math.sign(port.y - y) * 7 / zoom);
+        ctx.stroke();
+      }
+    }
     ctx.lineWidth = 3.5 / zoom;
     ctx.strokeStyle = 'rgba(11,13,16,0.9)';
-    ctx.strokeText(port.label, port.x, y);
+    ctx.strokeText(port.label, x, y);
     ctx.fillStyle = color;
-    ctx.fillText(port.label, port.x, y);
+    ctx.fillText(port.label, x, y);
   }
 
   function drawLeds(ctx, now, view, zoom) {
