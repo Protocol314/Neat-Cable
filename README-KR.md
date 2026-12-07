@@ -1,5 +1,6 @@
 # Neat-Cable (한국어)
 
+[![웹 정식 출시 v2.0.0](https://img.shields.io/badge/release-v2.0.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.0.0)
 [![GitHub 스타](https://img.shields.io/github/stars/Protocol314/Neat-Cable?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/stargazers)
 [![GitHub 최근 커밋](https://img.shields.io/github/last-commit/Protocol314/Neat-Cable/main?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/commits/main/)
 
