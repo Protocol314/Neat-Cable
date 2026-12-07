@@ -395,6 +395,10 @@ h1, h2, h3, p { margin: 0; }
     font-size: 21px;
     touch-action: manipulation;
   }
+  @media (max-height: 360px) and (orientation: landscape) {
+    .minimap { display: none; }
+    .play-zoom:not([hidden]) { bottom: max(14px, env(safe-area-inset-bottom)); }
+  }
 }
 @media (max-width: 640px) {
   .hud { gap: 5px; padding: 0 8px; }
