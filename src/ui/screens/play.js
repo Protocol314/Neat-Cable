@@ -28,7 +28,7 @@ const MM_W = 200;
 
 /**
  * @param {HTMLElement} root
- * @param {{levelId?: string, mode?: string}} [params]
+ * @param {{levelId?: string, mode?: string, returnTo?: 'menu' | 'levelSelect'}} [params]
  * @returns {() => void} dispose
  */
 export function mount(root, params = {}) {
@@ -38,6 +38,7 @@ export function mount(root, params = {}) {
     return () => {};
   }
   const mode = Object.prototype.hasOwnProperty.call(MODES, params.mode) ? params.mode : 'cleaning';
+  const returnTo = params.returnTo === 'levelSelect' ? 'levelSelect' : 'menu';
   const isView = mode === 'view'; // spectator: camera only, no interaction
   const layout = mode === 'plugging' ? 'plugging' : 'cleaning';
   const lesson = !isView && (layout === 'cleaning' || spec.intro === 'connect') ? spec.intro : null;
@@ -135,7 +136,7 @@ export function mount(root, params = {}) {
       onMenu: () => {
         if (finished) return; // let the result screen open after settling
         sfx('ui');
-        navigate('menu');
+        navigate(returnTo);
       },
       onReset: doReset,
       onToggleMono: () => {
@@ -286,7 +287,7 @@ export function mount(root, params = {}) {
     if (finished) return; // let the result screen open after settling
     sfx('ui');
     // deterministic levelGen → identical initial state on remount
-    navigate('play', { levelId: spec.id, mode });
+    navigate('play', { levelId: spec.id, mode, returnTo });
   }
 
   function onWin() {
@@ -328,7 +329,7 @@ export function mount(root, params = {}) {
       return buildResultCard({ playCanvas, spec, mode, stageLabel, monochrome: mono, timeMs, best, isRecord });
     };
     session.set({ lastResult: { spec, mode, stageLabel, mono, timeMs, best, isRecord, persistent, renderCard } });
-    navigate('result');
+    navigate('result', { returnTo });
   }
 
   function onResize() {

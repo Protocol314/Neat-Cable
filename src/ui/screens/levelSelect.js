@@ -128,7 +128,7 @@ function levelCard(spec) {
   card.addEventListener('click', () => {
     sfx('ui');
     session.set({ monochrome: ui.mono });
-    navigate('play', { levelId: spec.id, mode: ui.mode });
+    navigate('play', { levelId: spec.id, mode: ui.mode, returnTo: 'levelSelect' });
   });
   return card;
 }

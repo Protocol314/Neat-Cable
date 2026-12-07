@@ -13,8 +13,11 @@ import { sfx } from '../../audio/sfx.js';
  * (Technical Whitepaper §4.6 strings).
  */
 
-/** @param {HTMLElement} root */
-export function mount(root) {
+/**
+ * @param {HTMLElement} root
+ * @param {{returnTo?: 'menu' | 'levelSelect'}} [params]
+ */
+export function mount(root, { returnTo } = {}) {
   const r = session.get().lastResult;
   const courseIndex = COURSE_LEVELS.findIndex(({ id }) => id === r?.spec?.id);
   if (courseIndex < 0) {
@@ -78,7 +81,7 @@ export function mount(root) {
     // Retry and Next use the current session palette.
     btn('Retry', 'btn', () => {
       sfx('ui');
-      navigate('play', { levelId: spec.id, mode });
+      navigate('play', { levelId: spec.id, mode, returnTo });
     }),
   );
 
@@ -88,7 +91,7 @@ export function mount(root) {
     buttons.append(
       btn('Next →', 'btn btn--primary', () => {
         sfx('ui');
-        navigate('play', { levelId: next.id, mode });
+        navigate('play', { levelId: next.id, mode, returnTo });
       }),
     );
   } else if (mode !== 'practice') {
