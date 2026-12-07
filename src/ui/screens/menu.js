@@ -5,6 +5,7 @@ import { CABLE_PALETTE } from '../../config/palette.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
 import { sfx } from '../../audio/sfx.js';
 
+const WEB_VERSION = 'v2.0.0';
 const introStages = COURSE_LEVELS.filter((level) => level.intro);
 
 /**
@@ -65,13 +66,19 @@ export function mount(root) {
   return () => {};
 }
 
-/** Copyright and GitHub link with a short fade before leaving the game. */
+/** Copyright, release notes, and the developer's GitHub profile. */
 function buildFooter() {
   const footer = document.createElement('footer');
   footer.className = 'menu__footer';
 
   const copy = document.createElement('span');
   copy.textContent = '© Neat-Cable 2026';
+
+  const release = document.createElement('a');
+  release.className = 'menu__version';
+  release.href = `https://github.com/Protocol314/Neat-Cable/releases/tag/${WEB_VERSION}`;
+  release.textContent = WEB_VERSION;
+  release.setAttribute('aria-label', `${WEB_VERSION} release notes`);
 
   const gh = document.createElement('a');
   gh.className = 'menu__gh';
@@ -97,7 +104,7 @@ function buildFooter() {
     leaveTo(gh.href);
   });
 
-  footer.append(copy, gh);
+  footer.append(copy, release, gh);
   return footer;
 }
 
