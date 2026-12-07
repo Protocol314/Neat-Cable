@@ -2,7 +2,7 @@
 
 **서버 케이블 정리 물리 퍼즐.** 난장판이 된 서버실을 정리하세요 — 모든 포트에는 정확히 하나의 올바른 케이블이 있습니다. 혼돈을 질서로 바꾸고, 완성된 "NEAT!" 장면을 이미지로 공유하세요.
 
-**▶ 플레이: [jtech-co.github.io/Neat-Cable](https://jtech-co.github.io/Neat-Cable/)**
+웹 공개 예정 주소는 [protocol314.github.io/Neat-Cable](https://protocol314.github.io/Neat-Cable/)입니다. 로컬 실행 방법은 아래에서 확인할 수 있습니다.
 
 - **정적 브라우저 게임** — 진행도와 설정은 브라우저의 `localStorage`에 저장됩니다.
 - **런타임 의존성 0** — 물리·렌더링·상태·오디오·공유 전부 표준 웹 API로 구현. 개발 의존성은 Vite 하나뿐입니다.
@@ -81,7 +81,7 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 `vite build`가 완전 정적인 `dist/` 폴더를 생성합니다. `vite.config.js`에 `base: './'`가 설정되어 있어 **어떤 오리진·서브패스**에도 설정 변경 없이 배포할 수 있습니다:
 
-- **GitHub Pages(이 저장소)** — `.github/workflows/deploy.yml`이 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 수행합니다. Pages가 설정되어 있으면 검증을 통과한 `main` 빌드를 배포합니다. [운영 URL](https://jtech-co.github.io/Neat-Cable/)
+- **GitHub Pages(이 저장소)** — `.github/workflows/deploy.yml`은 `main` 푸시와 `main`을 대상으로 하는 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 실행합니다. Pages 게시 소스를 GitHub Actions로 설정한 뒤 `main`에서 **Deploy to GitHub Pages**를 수동 실행하면 배포됩니다.
 - **Netlify / Vercel / Cloudflare Pages** — 빌드 명령 `npm run build`, 출력 디렉터리 `dist`.
 - **임의의 정적 파일 서버** — `dist/`를 복사해서 서빙하면 끝.
 
@@ -95,7 +95,7 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 ### SEO / 메타
 
-번들에는 OG/트위터 카드, JSON-LD(`VideoGame`), 게임 자체 렌더러로 생성한 `og.jpg`(1200×630), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`가 포함되어 있고, 모두 표준 URL `https://jtech-co.github.io/Neat-Cable/` 기준으로 설정되어 있습니다. 커스텀 도메인으로 이전하면 `index.html`·`public/sitemap.xml`·`public/robots.txt`의 URL만 갱신하면 됩니다.
+번들에는 OG/트위터 카드, JSON-LD(`VideoGame`), 게임 자체 렌더러로 생성한 `og.jpg`(1200×630), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`가 포함됩니다. 표준 URL은 `https://protocol314.github.io/Neat-Cable/`입니다. 커스텀 도메인으로 이전하면 `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, `scripts/test-share.mjs`의 주소를 갱신합니다.
 
 ## 아키텍처
 

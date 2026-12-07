@@ -1,4 +1,4 @@
-# Validate pull requests and publish the main branch to GitHub Pages.
+# Validate main and pull requests. Publish main to GitHub Pages on manual dispatch.
 # Static SPA — no server, no secrets. `vite.config.js` uses base './' so the
 # bundle works under the /Neat-Cable/ project path out of the box.
 # Actions are pinned to commit SHAs (supply-chain hardening); the trailing
@@ -35,13 +35,13 @@ jobs:
       - run: npm run build
       - run: node scripts/validate-dist.mjs
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
         with:
           path: dist
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       pages: write

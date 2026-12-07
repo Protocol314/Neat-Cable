@@ -1,8 +1,8 @@
 # Neat-Cable
 
-**A server cable management physics puzzle.** Untangle an absurdly messy server room — every port has exactly one right cable — and turn chaos into a satisfying, shareable "NEAT!" shot.
+**A Game About Organizing Complex Wiring 🔌** Untangle an absurdly messy server room in this physics puzzle. Every port has exactly one right cable. Put the cables in order and share your "NEAT!" result.
 
-**▶ Play it: [jtech-co.github.io/Neat-Cable](https://jtech-co.github.io/Neat-Cable/)**
+The web release is planned for [protocol314.github.io/Neat-Cable](https://protocol314.github.io/Neat-Cable/). See below to play locally.
 
 - **Static browser game** — progress and settings live in `localStorage`.
 - **Zero runtime dependencies** — physics, rendering, state, audio and sharing are all standard Web APIs. The only dev dependency is Vite.
@@ -85,7 +85,7 @@ npm run preview    # serve the production build locally
 
 `vite build` emits a fully static `dist/` folder. `base: './'` is preset in `vite.config.js`, so the bundle is relocatable to any origin **or sub-path** with no config changes:
 
-- **GitHub Pages (this repo)** — `.github/workflows/deploy.yml` validates pull requests with tests, a build and a `dist/` check. A successful build of `main` can publish once Pages is configured. [Production URL](https://jtech-co.github.io/Neat-Cable/)
+- **GitHub Pages (this repo)** — `.github/workflows/deploy.yml` runs tests, the build and a `dist/` check on pushes to `main` and on pull requests targeting it. Once Pages is configured to use GitHub Actions, run **Deploy to GitHub Pages** manually from `main` to publish.
 - **Netlify / Vercel / Cloudflare Pages** — build command `npm run build`, output directory `dist`.
 - **Any static file server** — copy `dist/` and serve it. Nothing else is needed.
 
@@ -99,7 +99,7 @@ The result card is created on the device. **Save PNG** downloads the card, **Cop
 
 ### SEO / meta
 
-The bundle ships with OG/Twitter cards, JSON-LD (`VideoGame`), `og.jpg` (1200×630, rendered by the game itself), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest` — all pointing at the canonical `https://jtech-co.github.io/Neat-Cable/`. If the game moves to a custom domain, update the canonical/OG URLs in `index.html`, `public/sitemap.xml`, and `public/robots.txt`.
+The bundle ships with OG/Twitter cards, JSON-LD (`VideoGame`), `og.jpg` (1200×630, rendered by the game itself), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest`. The canonical URL is `https://protocol314.github.io/Neat-Cable/`. If the game moves to a custom domain, update `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, and `scripts/test-share.mjs`.
 
 ## Architecture
 

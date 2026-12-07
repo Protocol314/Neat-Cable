@@ -76,9 +76,9 @@ function buildFooter() {
 
   const gh = document.createElement('a');
   gh.className = 'menu__gh';
-  gh.href = 'https://jtech-co.github.io/';
-  gh.setAttribute('aria-label', 'JTech-CO on GitHub');
-  gh.title = 'JTech-CO';
+  gh.href = 'https://github.com/Protocol314';
+  gh.setAttribute('aria-label', 'Protocol314 on GitHub');
+  gh.title = 'Protocol314';
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const icon = document.createElementNS(svgNamespace, 'svg');
   icon.setAttribute('viewBox', '0 0 16 16');
