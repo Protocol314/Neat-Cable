@@ -140,4 +140,4 @@ Key mechanisms:
 
 ## License
 
-© Neat-Cable 2026, JTech-CO. All rights reserved. No open-source license is granted; the source is published for playing and reference only.
+© Neat-Cable 2026, JTechWorks. All rights reserved. No open-source license is granted; the source is published for playing and reference only.
