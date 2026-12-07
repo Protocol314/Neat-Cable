@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------------------
  * DOM UI shell tokens (Design Whitepaper §5.1 D / §5.2).
- * The game canvas itself uses procedural colors — these variables style only
- * the restrained DOM shell around it (menu, HUD, result, settings).
+ * These variables style the menu, HUD, results, and settings. The game canvas
+ * computes its own colors.
  * ------------------------------------------------------------------------- */
 :root {
   --bg: #0d0f12;

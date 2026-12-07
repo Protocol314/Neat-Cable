@@ -8,12 +8,12 @@
 /** Normalized light direction (top-left). */
 export const LIGHT = { x: -0.6, y: -0.8 };
 
-/** Canvas font stacks (max two families; no webfont downloads — self-contained). */
+/** Self-contained Canvas font stacks with up to two families and no webfont downloads. */
 export const MONO_FONT = "ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace";
 export const SANS_FONT = "'Inter', system-ui, 'Segoe UI', sans-serif";
 
 /**
- * Rounded-rect path (manual — uniform support, and usable on any ctx).
+ * Manual rounded-rect path that works on any drawing context.
  * @param {CanvasRenderingContext2D} ctx
  */
 export function roundRectPath(ctx, x, y, w, h, r) {
@@ -71,8 +71,8 @@ export function withAlpha(hex, a) {
 }
 
 /**
- * Beveled inset: dark top-left inner edge + light bottom-right inner edge —
- * reads as a recess under the shared light.
+ * A dark upper-left inner edge and light lower-right inner edge make the
+ * beveled inset appear recessed under the shared light.
  * @param {CanvasRenderingContext2D} ctx
  */
 export function insetBevel(ctx, x, y, w, h, r = 2, strength = 0.5) {
@@ -88,9 +88,8 @@ export function insetBevel(ctx, x, y, w, h, r = 2, strength = 0.5) {
 }
 
 /**
- * Soft radial glow (LED / snap ring). Backed by a per-color sprite cache —
- * creating radial gradients per glow per frame was the top frame-time cost
- * on Insane/What The (hundreds of lit ports).
+ * Soft radial glow (LED / snap ring). A per-color sprite cache avoids creating
+ * gradients every frame, previously the top frame-time cost on Insane and What The.
  */
 /** @type {Map<string, HTMLCanvasElement>} */
 const glowSprites = new Map();

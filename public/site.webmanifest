@@ -1,7 +1,7 @@
 {
-  "name": "Neat-Cable — Server Cable Management Puzzle",
+  "name": "Neat-Cable | Server Cable Management Puzzle",
   "short_name": "Neat-Cable",
-  "description": "Untangle cables in a physics puzzle with a 12-stage course and a 50-stage archive.",
+  "description": "Untangle and reconnect cables across 24 stages, from home desks to research labs.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d0f12",

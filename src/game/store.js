@@ -27,7 +27,7 @@ export function createStore(initial) {
 }
 
 /**
- * Session store — current screen, run params, live monochrome flag, and the
+ * The session store holds the current screen, run params, live monochrome flag, and the
  * last result payload handed from play → result.
  *
  * @typedef {Object} SessionState

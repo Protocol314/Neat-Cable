@@ -1,6 +1,6 @@
 /**
- * Tier parameters (Technical Whitepaper §4.4) — the content scale knobs the
- * deterministic generator reads. Connector sets are cumulative per tier.
+ * Tier parameters (Technical Whitepaper §4.4) control content scale in the
+ * deterministic generator. Connector sets are cumulative per tier.
  *
  * @typedef {'easy'|'middle'|'hard'|'insane'|'the_f'} Tier
  *

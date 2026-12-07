@@ -13,21 +13,21 @@
  * @typedef {Object} LevelSpec
  * @property {string} id               e.g. 'hard-07'
  * @property {import('./tiers.js').Tier} tier
- * @property {number} index            1..10 within the tier
+ * @property {number} index            archive tier position or course order
  * @property {string} title            English display title
  * @property {number} seed             deterministic RNG seed
  * @property {string} sceneTemplateId  gen/sceneTemplates.js template key
  * @property {number} cableCount
  * @property {'connect'|'match-labels'|'free-port'} [intro] the skill taught by this stage
  * @property {number} [recordRevision] record bucket for a materially changed stage
- * @property {'maker'|'rack'|'research'} [courseGroup] campaign section
+ * @property {'desk'|'maker'|'rack'|'research'} [courseGroup] campaign section
  * @property {string} [courseHint] guidance for the mechanic introduced by this course
  * @property {0|2|3} [scrambleCycle] length of the authored swap, or zero for loose ends
  */
 
 /** @type {LevelSpec[]} */
 export const LEVELS = [
-  // ---- EASY — desk scenes (1–10 cables) -------------------------------------
+  // ---- EASY: desk scenes (1–10 cables) -------------------------------------
   { id: 'easy-01', tier: 'easy', index: 1, title: 'First Boot', seed: 11213, sceneTemplateId: 'desk-solo', cableCount: 1, intro: 'connect' },
   { id: 'easy-02', tier: 'easy', index: 2, title: 'Match the Labels', seed: 11987, sceneTemplateId: 'desk-basic', cableCount: 2, intro: 'match-labels', recordRevision: 2 },
   { id: 'easy-03', tier: 'easy', index: 3, title: 'Free the Port', seed: 12721, sceneTemplateId: 'desk-single-display', cableCount: 3, intro: 'free-port', recordRevision: 2 },
@@ -39,7 +39,7 @@ export const LEVELS = [
   { id: 'easy-09', tier: 'easy', index: 9, title: 'Family Workstation', seed: 17167, sceneTemplateId: 'desk-family', cableCount: 9 },
   { id: 'easy-10', tier: 'easy', index: 10, title: 'Desk Overload', seed: 17903, sceneTemplateId: 'desk-overload', cableCount: 10 },
 
-  // ---- MIDDLE — maker labs (11–20) --------------------------------------------
+  // ---- MIDDLE: maker labs (11–20) --------------------------------------------
   { id: 'middle-01', tier: 'middle', index: 1, title: 'Maker Bench', seed: 21601, sceneTemplateId: 'lab-maker-bench', cableCount: 11 },
   { id: 'middle-02', tier: 'middle', index: 2, title: 'Robotics 101', seed: 21851, sceneTemplateId: 'lab-robotics-101', cableCount: 12 },
   { id: 'middle-03', tier: 'middle', index: 3, title: 'Arduino Row', seed: 22679, sceneTemplateId: 'lab-arduino-row', cableCount: 13 },
@@ -51,7 +51,7 @@ export const LEVELS = [
   { id: 'middle-09', tier: 'middle', index: 9, title: 'Open Lab Day', seed: 27733, sceneTemplateId: 'lab-open-day', cableCount: 19 },
   { id: 'middle-10', tier: 'middle', index: 10, title: 'Semester Deadline', seed: 28571, sceneTemplateId: 'lab-deadline', cableCount: 20 },
 
-  // ---- HARD — pi farms, robot cells, miners (21–30) -----------------------------
+  // ---- HARD: pi farms, robot cells, miners (21–30) -----------------------------
   { id: 'hard-01', tier: 'hard', index: 1, title: 'Pi Farm', seed: 31601, sceneTemplateId: 'lab-pi-farm', cableCount: 21 },
   { id: 'hard-02', tier: 'hard', index: 2, title: 'Pi Stack Closet', seed: 32009, sceneTemplateId: 'lab-pi-closet', cableCount: 22 },
   { id: 'hard-03', tier: 'hard', index: 3, title: 'Mining Corner', seed: 32869, sceneTemplateId: 'lab-mining-corner', cableCount: 23 },
@@ -63,7 +63,7 @@ export const LEVELS = [
   { id: 'hard-09', tier: 'hard', index: 9, title: 'Night Shift Farm', seed: 38011, sceneTemplateId: 'lab-night-farm', cableCount: 29 },
   { id: 'hard-10', tier: 'hard', index: 10, title: 'The Everything Rig', seed: 38873, sceneTemplateId: 'lab-everything-rig', cableCount: 30 },
 
-  // ---- INSANE — microscopes, humanoids, tube amps (31–40) -------------------------
+  // ---- INSANE: microscopes, humanoids, tube amps (31–40) -------------------------
   { id: 'insane-01', tier: 'insane', index: 1, title: 'Beam Time', seed: 41601, sceneTemplateId: 'lab-beam-time', cableCount: 31 },
   { id: 'insane-02', tier: 'insane', index: 2, title: 'Cleanroom Duo', seed: 41903, sceneTemplateId: 'lab-cleanroom', cableCount: 32 },
   { id: 'insane-03', tier: 'insane', index: 3, title: 'Android Ward', seed: 42743, sceneTemplateId: 'lab-android-ward', cableCount: 33 },
@@ -75,8 +75,8 @@ export const LEVELS = [
   { id: 'insane-09', tier: 'insane', index: 9, title: 'Full Lab Audit', seed: 47869, sceneTemplateId: 'lab-full-audit', cableCount: 39 },
   { id: 'insane-10', tier: 'insane', index: 10, title: 'Insane Symposium', seed: 48731, sceneTemplateId: 'lab-symposium', cableCount: 40 },
 
-  // ---- WHAT THE — EVs, quantum, supercomputers, server rooms ---------------------
-  // (4× 41–50, 2× 51–60, 2× 61–70, 88, 100 — per design direction)
+  // ---- WHAT THE: EVs, quantum, supercomputers, server rooms ---------------------
+  // Distribution: 4× 41–50, 2× 51–60, 2× 61–70, 88, 100.
   { id: 'the_f-01', tier: 'the_f', index: 1, title: 'Charging Bay', seed: 51601, sceneTemplateId: 'wt-charging-bay', cableCount: 41 },
   { id: 'the_f-02', tier: 'the_f', index: 2, title: 'Twin Garage', seed: 51929, sceneTemplateId: 'wt-twin-garage', cableCount: 44 },
   { id: 'the_f-03', tier: 'the_f', index: 3, title: 'Cryo Lab', seed: 52783, sceneTemplateId: 'wt-cryo-lab', cableCount: 47 },
@@ -91,15 +91,30 @@ export const LEVELS = [
 
 /** @type {LevelSpec[]} */
 const COURSE_ADDITIONS = [
-  { id: 'course-04', tier: 'middle', index: 4, title: 'Bench Power', seed: 65111, sceneTemplateId: 'course-bench-power', cableCount: 4, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Power and data plugs have different shapes. Match each end to its port ID.' },
-  { id: 'course-05', tier: 'middle', index: 5, title: 'Board Links', seed: 65233, sceneTemplateId: 'course-board-links', cableCount: 5, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Read the letter for the device, then the port number.' },
-  { id: 'course-06', tier: 'middle', index: 6, title: 'Swap the Pair', seed: 65309, sceneTemplateId: 'course-swap-pair', cableCount: 6, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Two plugs trade places. Unplug one before moving the other.' },
-  { id: 'course-07', tier: 'middle', index: 7, title: 'Maker Handoff', seed: 65413, sceneTemplateId: 'course-maker-handoff', cableCount: 8, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Clear the swapped pair, then finish the bench links.' },
-  { id: 'course-08', tier: 'hard', index: 8, title: 'Rack Service', seed: 65521, sceneTemplateId: 'course-rack-service', cableCount: 8, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Follow the port IDs across the numbered rack modules.' },
-  { id: 'course-09', tier: 'hard', index: 9, title: 'Patch and Power', seed: 65617, sceneTemplateId: 'course-patch-power', cableCount: 10, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Work through one port bank at a time, from data to power.' },
-  { id: 'course-10', tier: 'hard', index: 10, title: 'Rack Uplink', seed: 65701, sceneTemplateId: 'course-rack-uplink', cableCount: 14, courseGroup: 'rack', scrambleCycle: 3, courseHint: 'One loose end is enough to free a three-port cycle.' },
-  { id: 'course-11', tier: 'insane', index: 11, title: 'Beam Alignment', seed: 65809, sceneTemplateId: 'course-beam-alignment', cableCount: 12, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace links between the microscope and its service equipment.' },
-  { id: 'course-12', tier: 'insane', index: 12, title: 'Cryostat Control', seed: 65921, sceneTemplateId: 'course-cryostat-control', cableCount: 18, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Follow the cryostat service ports across equipment groups.' },
+  { id: 'course-13', tier: 'easy', index: 4, title: 'Split Display', seed: 66103, sceneTemplateId: 'course-split-display', cableCount: 3, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Match the display letter as well as the socket number.' },
+  { id: 'course-14', tier: 'easy', index: 5, title: 'Desk Dock', seed: 66221, sceneTemplateId: 'course-desk-dock', cableCount: 4, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Use the socket shape to tell data and power apart.' },
+  { id: 'course-15', tier: 'easy', index: 6, title: 'Desk Handoff', seed: 66301, sceneTemplateId: 'course-desk-handoff', cableCount: 4, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Trace each cable to the right device before comparing socket labels.' },
+
+  { id: 'course-04', tier: 'middle', index: 7, title: 'Bench Power', seed: 65111, sceneTemplateId: 'course-bench-power', cableCount: 4, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Power and data plugs have different shapes. Match each end to its port ID.' },
+  { id: 'course-05', tier: 'middle', index: 8, title: 'Board Links', seed: 65233, sceneTemplateId: 'course-board-links', cableCount: 5, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Read the letter for the device, then the port number.' },
+  { id: 'course-16', tier: 'middle', index: 9, title: 'Bench Switch', seed: 66403, sceneTemplateId: 'course-bench-switch', cableCount: 6, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Check the row above the bench for network sockets.' },
+  { id: 'course-06', tier: 'middle', index: 10, title: 'Swap the Pair', seed: 65309, sceneTemplateId: 'course-swap-pair', cableCount: 6, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Two plugs trade places. Unplug one before moving the other.' },
+  { id: 'course-17', tier: 'middle', index: 11, title: 'Bench Console', seed: 66509, sceneTemplateId: 'course-bench-console', cableCount: 7, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Work through the console and bench one device at a time.' },
+  { id: 'course-07', tier: 'middle', index: 12, title: 'Maker Handoff', seed: 65413, sceneTemplateId: 'course-maker-handoff', cableCount: 8, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Clear the swapped pair, then finish the bench links.' },
+
+  { id: 'course-18', tier: 'hard', index: 13, title: 'Rack Intake', seed: 66601, sceneTemplateId: 'course-rack-intake', cableCount: 8, courseGroup: 'rack', scrambleCycle: 0, courseHint: 'Find the right rack module before reading its individual socket labels.' },
+  { id: 'course-08', tier: 'hard', index: 14, title: 'Rack Service', seed: 65521, sceneTemplateId: 'course-rack-service', cableCount: 8, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Follow the port IDs across the numbered rack modules.' },
+  { id: 'course-09', tier: 'hard', index: 15, title: 'Patch and Power', seed: 65617, sceneTemplateId: 'course-patch-power', cableCount: 10, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Work through one port bank at a time, from data to power.' },
+  { id: 'course-19', tier: 'hard', index: 16, title: 'Optical Patch', seed: 66703, sceneTemplateId: 'course-optical-patch', cableCount: 11, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The optical switch uses both network and fiber sockets. Check the connector shape first.' },
+  { id: 'course-20', tier: 'hard', index: 17, title: 'Cross Rack', seed: 66809, sceneTemplateId: 'course-cross-rack', cableCount: 12, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The correct socket may be on the other rack. Check the device letter before the number.' },
+  { id: 'course-10', tier: 'hard', index: 18, title: 'Rack Uplink', seed: 65701, sceneTemplateId: 'course-rack-uplink', cableCount: 14, courseGroup: 'rack', scrambleCycle: 3, courseHint: 'One loose end is enough to free a three-port cycle.' },
+
+  { id: 'course-11', tier: 'insane', index: 19, title: 'Beam Alignment', seed: 65809, sceneTemplateId: 'course-beam-alignment', cableCount: 12, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace links between the microscope and its service equipment.' },
+  { id: 'course-21', tier: 'insane', index: 20, title: 'Service Console', seed: 66923, sceneTemplateId: 'course-service-console', cableCount: 13, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Separate the instrument links from the bench links before tracing each label.' },
+  { id: 'course-22', tier: 'insane', index: 21, title: 'Fiber Bench', seed: 67003, sceneTemplateId: 'course-fiber-bench', cableCount: 15, courseGroup: 'research', scrambleCycle: 3, courseHint: 'The rack has two kinds of optical equipment. Read the port IDs to confirm the endpoint.' },
+  { id: 'course-12', tier: 'insane', index: 22, title: 'Cryostat Control', seed: 65921, sceneTemplateId: 'course-cryostat-control', cableCount: 18, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Follow the cryostat service ports across equipment groups.' },
+  { id: 'course-23', tier: 'insane', index: 23, title: 'Twin Instruments', seed: 67111, sceneTemplateId: 'course-twin-instruments', cableCount: 19, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace one instrument at a time across the shared rack.' },
+  { id: 'course-24', tier: 'insane', index: 24, title: 'Cold Start Audit', seed: 67211, sceneTemplateId: 'course-cold-start-audit', cableCount: 20, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Free the blocked cycle, then clear one bank of sockets at a time.' },
 ];
 
 /** The campaign revisits the same three introduction entries as the archive. */

@@ -3,7 +3,7 @@ import { createDevice, addPort, addLed } from '../engine/device.js';
 import { shuffle } from './rng.js';
 
 /**
- * Scene templates — per-tier equipment layout rules.
+ * Equipment layout rules for each scene family.
  *
  * Two families:
  *  - 'desk' (Easy): home desk setups.
@@ -65,19 +65,19 @@ const GADGETS = {
   coursePower: { kind: 'pdu', w: 270, h: 44, ports: { power: 5 }, label: 'BENCH POWER', portLayout: { rows: 1, x0: 14, minColumnWidth: 43 } },
   courseSem:  { kind: 'microscope', w: 340, h: 420, ports: { power: 2, rj45: 2, usb_a: 2, displayport: 1 }, label: 'ELECTRON MICROSCOPE', portLayout: { x0: 153, y: 378, rowSpacing: 34, minColumnWidth: 41 } },
   courseCryo: { kind: 'quantum', w: 325, h: 470, ports: { power: 2, rj45: 2, fiber_lc: 4, sfp_dac: 2 }, label: 'QUANTUM CRYOSTAT', portLayout: { x0: 40, x1: 285, y: 52, angle: -Math.PI / 2, rowSpacing: 33, minColumnWidth: 42 } },
-  // middle — small devices
+  // middle: small devices
   arduino:    { kind: 'arduino', w: 100, h: 66, ports: { usb_a: 1, rj45: 1 }, label: 'MCU BOARD', bench: true },
   linebot:    { kind: 'linebot', w: 150, h: 92, ports: { power: 1, usb_c: 1 }, label: 'LINE TRACER', bench: true },
   printer3d:  { kind: 'printer3d', w: 230, h: 260, ports: { power: 1, usb_a: 1, rj45: 1 }, label: '3D PRINTER' },
-  // hard — mid devices
+  // hard: mid devices
   pi_cluster: { kind: 'pi_cluster', w: 175, h: 215, ports: { power: 1, rj45: 4, usb_c: 2 }, label: 'PI CLUSTER', bench: true },
   robot_arm:  { kind: 'robot_arm', w: 225, h: 280, ports: { power: 1, rj45: 1, usb_a: 1 }, label: 'ROBOT ARM' },
   miner:      { kind: 'miner', w: 250, h: 150, ports: { power: 2, rj45: 1 }, label: 'ASIC MINER' },
-  // insane — instruments
+  // insane: instruments
   microscope: { kind: 'microscope', w: 300, h: 420, ports: { power: 2, rj45: 2, usb_a: 2, displayport: 1 }, label: 'ELECTRON MICROSCOPE' },
   humanoid:   { kind: 'humanoid', w: 210, h: 400, ports: { power: 1, rj45: 1, usb_c: 2 }, label: 'HUMANOID UNIT' },
   amp:        { kind: 'amp', w: 260, h: 122, ports: { power: 1, usb_c: 1 }, label: 'TUBE AMP', bench: true },
-  // what the — monsters
+  // what the: large devices
   ev_car:        { kind: 'ev_car', w: 1040, h: 400, ports: { power: 2, rj45: 1, usb_c: 2 }, label: 'ELECTRIC CAR' },
   quantum:       { kind: 'quantum', w: 300, h: 470, ports: { power: 2, rj45: 2, fiber_lc: 4, sfp_dac: 2 }, label: 'QUANTUM CRYOSTAT' },
   supercomputer: { kind: 'supercomputer', w: 420, h: 420, ports: { power: 4, rj45: 4, fiber_lc: 8, sfp_dac: 8 }, label: 'WEATHER SUPERCOMPUTER' },
@@ -125,20 +125,32 @@ const WALL_RACKS = {
 };
 
 // ---------------------------------------------------------------------------
-// Template manifest — 50 unique ids, one per LevelSpec.
+// Each LevelSpec references a distinct scene template.
 // ---------------------------------------------------------------------------
 /** @type {Record<string, Object>} */
 export const TEMPLATES = {
+  'course-split-display': { tier: 'easy', family: 'desk', macs: 1, displays: 2, nas: 0, strip: 3, introPorts: { hdmi: 2, usb_c: 1 } },
+  'course-desk-dock': { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 1, strip: 4, introPorts: { power: 1, usb_c: 2 } },
+  'course-desk-handoff': { tier: 'easy', family: 'desk', macs: 1, displays: 2, nas: 1, strip: 4, introPorts: { power: 1, hdmi: 2, usb_c: 1 } },
   'course-bench-power': { tier: 'middle', family: 'lab', compact: true, benchPower: true, line: [{ bench: ['coursePc', 'courseSbc'] }] },
   'course-board-links': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['courseSbc', 'courseSbc'] }] },
+  'course-bench-switch': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['coursePatch'], line: [{ bench: ['coursePc', 'courseSbc'] }] },
   'course-swap-pair': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['coursePc', 'courseSbc'] }] },
+  'course-bench-console': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['courseConsole', 'courseSbc', 'coursePc'] }] },
   'course-maker-handoff': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['coursePc', 'courseSbc', 'courseSbc'] }] },
+  'course-rack-intake': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'coursePdu'] }, { bench: ['courseConsole'] }] },
   'course-rack-service': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'coursePdu'] }] },
   'course-patch-power': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'courseServer', 'coursePdu'] }] },
+  'course-optical-patch': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseFiberSwitch', 'coursePatch', 'courseNode', 'coursePdu'] }, { bench: ['courseSbc'] }] },
+  'course-cross-rack': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'coursePdu'] }, { rack: ['courseFiberSwitch', 'courseNode', 'coursePdu'] }] },
   'course-rack-uplink': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'courseNode', 'coursePdu'] }, { bench: ['courseSbc'] }] },
   'course-beam-alignment': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'courseServer', 'coursePdu'] }, 'courseSem', { bench: ['courseConsole'] }] },
+  'course-service-console': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'coursePdu'] }, 'courseSem', { bench: ['courseConsole', 'courseSbc'] }] },
+  'course-fiber-bench': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseFiberSwitch', 'coursePatch', 'courseNode', 'coursePdu'] }, 'courseSem', { bench: ['coursePc', 'courseConsole'] }] },
   'course-cryostat-control': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseFiberSwitch', 'coursePatch', 'courseNode', 'coursePdu'] }, 'courseCryo', { bench: ['coursePc'] }] },
-  // ---- easy — desk scenes --------------------------------------------------
+  'course-twin-instruments': { tier: 'insane', family: 'lab', compact: true, line: ['courseCryo', { rack: ['courseFiberSwitch', 'coursePatch', 'courseNode', 'coursePdu'] }, 'courseSem'] },
+  'course-cold-start-audit': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseFiberSwitch', 'coursePatch', 'courseServer', 'courseNode', 'coursePdu'] }, 'courseCryo', { bench: ['courseConsole', 'courseSbc'] }] },
+  // ---- easy: desk scenes --------------------------------------------------
   'desk-solo':           { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 4 },
   'desk-basic':          { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 4, introPorts: { hdmi: 2 } },
   'desk-single-display': { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 4, introPorts: { hdmi: 2, displayport: 1 } },
@@ -150,7 +162,7 @@ export const TEMPLATES = {
   'desk-family':         { tier: 'easy', family: 'desk', macs: 2, displays: 2, nas: 2, strip: 8 },
   'desk-overload':       { tier: 'easy', family: 'desk', macs: 2, displays: 3, nas: 2, strip: 8 },
 
-  // ---- middle — maker labs (arduino / 3D printer / line tracer) -------------
+  // ---- middle: maker labs (arduino / 3D printer / line tracer) -------------
   'lab-maker-bench': {
     tier: 'middle', family: 'lab',
     wall: ['switch24', 'patch24', 'pdu8'],
@@ -202,7 +214,7 @@ export const TEMPLATES = {
     line: [{ bench: ['miniPc', 'miniPc', 'arduino', 'arduino', 'linebot'] }, 'printer3d', 'printer3d'],
   },
 
-  // ---- hard — pi farms / robot cells / miners --------------------------------
+  // ---- hard: pi farms / robot cells / miners --------------------------------
   'lab-pi-farm': {
     tier: 'hard', family: 'lab',
     wall: ['switch24', 'switch24', 'pdu12'],
@@ -247,7 +259,7 @@ export const TEMPLATES = {
     line: [{ rack: ['switch24f', 'patch24', 'patch24', 'server2', 'pdu12'] }, 'robot_arm', 'miner', 'printer3d', { bench: ['pi_cluster', 'miniPc'] }],
   },
 
-  // ---- insane — microscopes / humanoids / amps --------------------------------
+  // ---- insane: microscopes / humanoids / amps --------------------------------
   'lab-beam-time': {
     tier: 'insane', family: 'lab',
     line: [{ rack: ['switch24s', 'switch24s', 'patch24', 'pdu12'] }, 'microscope', { bench: ['miniPc', 'consoleLcd', 'amp'] }],
@@ -289,7 +301,7 @@ export const TEMPLATES = {
     line: [{ rack: ['switchCore', 'switch24s', 'switch24s', 'patch24', 'patch24', 'pdu12'] }, 'microscope', 'microscope', 'humanoid', { bench: ['amp', 'amp', 'miniPc', 'consoleLcd'] }],
   },
 
-  // ---- what the — EV / quantum / supercomputer / server rooms ------------------
+  // ---- what the: EV / quantum / supercomputer / server rooms ------------------
   'wt-charging-bay': {
     tier: 'the_f', family: 'lab',
     line: [{ rack: ['switch24f', 'patch24', 'patch24', 'server1', 'server1', 'pdu12'] }, 'ev_car', 'ev_car', { bench: ['miniPc'] }],
@@ -486,12 +498,12 @@ function layoutPorts(d, portSpec, minColumnWidth, portLayout) {
       addLed(d, 20, d.h - 20, '#e5484d', 'solid');
       break;
     case 'ev_car':
-      // under-body skid plate between the wheels — cables plug UNDER the car
+      // Cables plug into the underbody skid plate between the wheels.
       packPorts(d, groups, { rows: 1, x0: d.w * 0.34, x1: d.w * 0.66, y: d.h - 30 });
       addLed(d, d.w * 0.69, d.h - 30, '#3ecf8e', 'blink');
       break;
     case 'quantum':
-      // top service flange — cryostat lines feed from above (angle up)
+      // Cryostat lines feed into the top service flange from above.
       packPorts(d, groups, { rows: 2, x0: 40, x1: d.w - 40, y: 52, angle: -Math.PI / 2 });
       addLed(d, d.w / 2, 24, '#39b6e6', 'blink');
       break;

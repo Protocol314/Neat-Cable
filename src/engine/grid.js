@@ -1,6 +1,6 @@
 /**
- * Spatial hash (Technical Whitepaper §6) — O(1)-ish circle queries for port
- * hit-testing and snap candidate search.
+ * Spatial hash (Technical Whitepaper §6) using roughly O(1) circle queries to
+ * hit-test ports and find snap candidates.
  */
 
 /**

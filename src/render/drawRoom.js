@@ -158,7 +158,7 @@ function paintTray(ctx, d) {
 }
 
 /**
- * Screen-space vignette — call with the transform reset.
+ * Draw the screen-space vignette with the transform reset.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} w CSS px @param {number} h CSS px
  */

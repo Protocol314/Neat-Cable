@@ -30,7 +30,7 @@ export function hexToRgb(hex) {
 }
 
 /**
- * Hue in degrees (0..360) — fills the Cable.colorHue field of the data model.
+ * Hue in degrees (0..360) for the Cable.colorHue field.
  * @param {string} hex
  * @returns {number}
  */

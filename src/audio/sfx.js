@@ -1,5 +1,5 @@
 /**
- * Web Audio SFX — all synthesized, zero audio assets
+ * Synthesized Web Audio SFX with no audio assets.
  * (Technical Whitepaper §6 audio/, Design Whitepaper §5.4 sound column).
  * The context is created lazily on the first user gesture.
  */

@@ -187,8 +187,8 @@ export function drawPortOverlay(ctx, port, kind, now = 0) {
 
 /**
  * Color-mode assist: a small color chip above each correct destination port
- * matching its cable color (Technical Whitepaper §7.3 — color is an aid, the
- * answer is always the designated port).
+ * matching its cable color (Technical Whitepaper §7.3). Color is a guide, and
+ * the solution is always the designated port.
  * @param {CanvasRenderingContext2D} ctx
  * @param {import('../engine/port.js').Port} port
  * @param {string} color

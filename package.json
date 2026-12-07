@@ -2,7 +2,7 @@
   "name": "neat-cable",
   "private": true,
   "version": "1.0.0",
-  "description": "Neat-Cable — a skeuomorphic server cable management physics puzzle. Zero runtime dependencies.",
+  "description": "Neat-Cable is a skeuomorphic server cable management physics puzzle. Zero runtime dependencies.",
   "type": "module",
   "scripts": {
     "start": "vite",

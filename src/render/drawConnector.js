@@ -9,7 +9,7 @@ import { roundRectPath, panelGrad, withAlpha, shade, MONO_FONT } from './lightin
  * cable leaves the housing (PI/2 = hanging straight down).
  *
  * Housings are cached as sprites keyed by (type, color, seated, locked,
- * lifted) — gradient construction per connector per frame was a major
+ * lifted). Gradient construction per connector per frame was a major
  * frame-time cost on dense tiers. drawConnector just blits + rotates.
  */
 

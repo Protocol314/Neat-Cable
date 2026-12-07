@@ -3,7 +3,7 @@ import { ITER } from './verlet.js';
 /**
  * Distance + surface constraints (Technical Whitepaper §4.3 A, §7.1).
  * Surfaces are one-way horizontal supports (desk tops, shelf boards, cable
- * trays); the world floor is a hard clamp. Devices are NOT obstacles — this
+ * trays); the world floor is a hard clamp. Devices are NOT obstacles. This
  * is a front view of the rack, cables hang in front of the panels.
  *
  * @typedef {Object} Surface
@@ -42,7 +42,7 @@ export function solveConstraints(cable, surfaces, world) {
 const STRETCH_CAP = 1.06; // wire: at most ~6% over rest length per segment
 
 /**
- * Hard stretch cap — the "wire, not rubber band" rule. After the relaxation
+ * Hard stretch cap for the "wire, not rubber band" rule. After the relaxation
  * passes, project segments outward from each pinned end so a fast drag makes
  * the chain FOLLOW instead of storing elastic energy and catapulting on
  * release. Skipped when the cable is pinned taut at both ends (unavoidable
@@ -112,7 +112,7 @@ export function resolveSurfaces(P, surfaces, world) {
 }
 
 /**
- * NaN/blow-up guard — never let a bad frame poison the chain.
+ * NaN/blow-up guard to keep a bad frame from poisoning the chain.
  * @param {import('../cable.js').Particle[]} P
  */
 export function clampFinite(P) {

@@ -1,5 +1,5 @@
 /**
- * World camera — pan/zoom, screen↔world transforms, minimap
+ * World camera pan/zoom, screen↔world transforms, and minimap.
  * (Technical Whitepaper §2.1 / §4.5, Design Whitepaper §2.1).
  * `rev` increments on every transform change; the renderer watches it to
  * invalidate its cached layers.

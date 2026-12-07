@@ -8,7 +8,7 @@ import { sfx } from '../../audio/sfx.js';
 const introStages = COURSE_LEVELS.filter((level) => level.intro);
 
 /**
- * Main menu — procedural cable-knot hero art (no assets), play/settings.
+ * Main menu with procedural cable art, play, and settings.
  */
 
 /**
@@ -41,15 +41,15 @@ export function mount(root) {
   const play = btn('PLAY', 'btn btn--primary', () => {
     sfx('ui');
     const level = COURSE_LEVELS.find(({ id }) => !isCourseCleared(id));
-    if (level) navigate('play', { levelId: level.id, mode: 'cleaning', course: true });
-    else navigate('levelSelect', { catalog: 'course' });
+    if (level) navigate('play', { levelId: level.id, mode: 'cleaning' });
+    else navigate('levelSelect');
   });
-  const levels = btn('LEVELS', 'btn', () => { sfx('ui'); navigate('levelSelect', { catalog: 'course' }); });
+  const levels = btn('LEVELS', 'btn', () => { sfx('ui'); navigate('levelSelect'); });
   buttons.append(play);
   if (introStages.length) {
     buttons.append(btn('PRACTICE', 'btn', () => {
       sfx('ui');
-      navigate('play', { levelId: introStages[0].id, mode: 'practice', course: true });
+      navigate('play', { levelId: introStages[0].id, mode: 'practice' });
     }));
   }
   const settings = btn('SETTINGS', 'btn', () => { sfx('ui'); navigate('settings'); });
@@ -65,8 +65,7 @@ export function mount(root) {
   return () => {};
 }
 
-/** Copyright + GitHub mark. Leaving the page uses a short veil fade — the
- *  same restrained language as the level-loading veil, nothing flashier. */
+/** Copyright and GitHub link with a short fade before leaving the game. */
 function buildFooter() {
   const footer = document.createElement('footer');
   footer.className = 'menu__footer';
@@ -91,7 +90,7 @@ function buildFooter() {
   icon.appendChild(mark);
   gh.appendChild(icon);
   gh.addEventListener('click', (e) => {
-    // plain left click only — keep new-tab/middle-click behavior native
+    // Only plain left clicks use the veil. New tabs use native behavior.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     sfx('ui');
@@ -113,9 +112,7 @@ function leaveTo(url) {
   setTimeout(() => veil.remove(), 4000);
 }
 
-// Back/forward-cache restores the page WITH the opaque veil still attached —
-// strip any leftovers so returning via the browser Back button isn't a blank
-// screen.
+// Remove the opaque veil when the browser restores the page from its cache.
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) {
     document.querySelectorAll('.page-leave').forEach((n) => n.remove());

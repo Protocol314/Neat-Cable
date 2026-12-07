@@ -46,7 +46,7 @@ export function strokeCableStack(ctx, path, gauge, color, { lod = 0, highlight =
   }
 
   if (lod < 2) {
-    // 1. contact shadow — two soft passes emulate a blur without filters
+    // 1. Two soft passes give the contact shadow a blur without filters.
     ctx.save();
     ctx.translate(0, gauge * 0.95);
     ctx.strokeStyle = 'rgba(0,0,0,0.12)';
@@ -82,7 +82,7 @@ export function strokeCableStack(ctx, path, gauge, color, { lod = 0, highlight =
 }
 
 /**
- * The designated-port labels this cable still has to fill — printed on the
+ * The labels for designated ports this cable still has to fill are printed on the
  * flag of a loose connector.
  * @param {import('../engine/cable.js').Cable} cable
  * @param {Map<string, import('../engine/port.js').Port>} portsById

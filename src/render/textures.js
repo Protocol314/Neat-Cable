@@ -1,7 +1,7 @@
 import { mulberry32 } from '../gen/rng.js';
 
 /**
- * Procedural texture helpers — brushed metal, grain, noise, vents, screws
+ * Procedural texture helpers for brushed metal, grain, noise, vents, and screws.
  * (Design Whitepaper §5.3 "질감"). No external assets; everything is drawn.
  */
 

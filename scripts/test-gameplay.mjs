@@ -11,7 +11,7 @@
  *   - sleep: solved cables reach state 'sleeping' after quiet frames
  */
 
-// Path2D is only used to bake render paths — a stub is fine headless.
+// Path2D only bakes render paths, so a stub works in headless tests.
 globalThis.Path2D = class Path2D {
   moveTo() {}
   lineTo() {}
@@ -145,7 +145,7 @@ function solve(gl, label) {
   const pB = gl.portsById.get(c0.portBId);
   gl.grabCable(c0, 0, pB.x, pB.y - 30);
   for (let i = 0; i < 5; i++) gl.step(1 / 60);
-  assert(seatLikeInput(gl, c0, 0, pB) === 'correct', 'plugging: orientation-free — end0 into portB is also correct');
+  assert(seatLikeInput(gl, c0, 0, pB) === 'correct', 'plugging also accepts end0 in portB');
   gl.grabCable(c0, 0, pB.x, pB.y - 30);
   gl.dropFree(c0, 0);
 
@@ -194,7 +194,7 @@ function solve(gl, label) {
     }
   }
   assert(gl.won, 'sleep: tiny level solved');
-  // long slack cables need ~150 frames to damp below SLEEP_VEL — give them 5s
+  // Long slack cables need around 150 frames to damp below SLEEP_VEL. Give them 5s.
   for (let i = 0; i < 300; i++) gl.step(1 / 60);
   const sleeping = gl.level.cables.filter((c) => c.state === 'sleeping' && c.dormant && c.bakedPath);
   assert(

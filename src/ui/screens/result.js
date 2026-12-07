@@ -1,8 +1,7 @@
 import { navigate } from '../router.js';
 import { session } from '../../game/store.js';
 import { MODES } from '../../game/modes.js';
-import { COURSE_LEVELS, nextLevel } from '../../config/levels.js';
-import { isTierUnlocked } from '../../storage/progress.js';
+import { COURSE_LEVELS } from '../../config/levels.js';
 import { formatMs } from '../../game/timer.js';
 import { canvasToBlob } from '../../share/capture.js';
 import { canShareImage, copyResultText, downloadBlob, getPlayUrl, shareImage } from '../../share/share.js';
@@ -17,11 +16,12 @@ import { sfx } from '../../audio/sfx.js';
 /** @param {HTMLElement} root */
 export function mount(root) {
   const r = session.get().lastResult;
-  if (!r) {
+  const courseIndex = COURSE_LEVELS.findIndex(({ id }) => id === r?.spec?.id);
+  if (courseIndex < 0) {
     navigate('menu');
     return () => {};
   }
-  const { spec, mode, mono, timeMs, best, isRecord, persistent, courseNumber, catalog, stageLabel } = r;
+  const { spec, mode, mono, timeMs, best, isRecord, persistent, stageLabel } = r;
 
   const screen = document.createElement('div');
   screen.className = 'screen result';
@@ -60,7 +60,7 @@ export function mount(root) {
   } else {
     const done = document.createElement('div');
     done.className = 'result__record';
-    done.textContent = mode === 'practice' ? 'PRACTICE COMPLETE' : 'ALL LINKED — UNTIMED RUN';
+    done.textContent = mode === 'practice' ? 'PRACTICE COMPLETE' : 'ALL LINKED · UNTIMED RUN';
     screen.appendChild(done);
   }
 
@@ -75,36 +75,35 @@ export function mount(root) {
   buttons.className = 'result__buttons';
 
   buttons.append(
-    // Retry keeps the CURRENT session palette — same behavior as Next
+    // Retry and Next use the current session palette.
     btn('Retry', 'btn', () => {
       sfx('ui');
-      navigate('play', { levelId: spec.id, mode, course: !!courseNumber, catalog });
+      navigate('play', { levelId: spec.id, mode });
     }),
   );
 
-  const next = courseNumber ? COURSE_LEVELS[courseNumber] : nextLevel(spec.id);
-  const canAdvance = next && (courseNumber ? mode !== 'practice' || next.intro : isTierUnlocked(next.tier));
+  const next = COURSE_LEVELS[courseIndex + 1];
+  const canAdvance = next && (mode !== 'practice' || next.intro);
   if (canAdvance) {
     buttons.append(
       btn('Next →', 'btn btn--primary', () => {
         sfx('ui');
-        navigate('play', { levelId: next.id, mode, course: !!courseNumber, catalog });
+        navigate('play', { levelId: next.id, mode });
       }),
     );
-  } else if (courseNumber && mode !== 'practice') {
+  } else if (mode !== 'practice') {
     buttons.append(btn('Choose a level', 'btn btn--primary', () => {
       sfx('ui');
-      navigate('levelSelect', { catalog: 'course' });
+      navigate('levelSelect');
     }));
   }
 
   buttons.append(btn('Menu', 'btn btn--ghost', () => {
     sfx('ui');
-    if (courseNumber) navigate('menu');
-    else navigate('levelSelect', { catalog });
+    navigate('menu');
   }));
 
-  const shareText = `Neat-Cable — ${spec.title} (${stageLabel}) · ${MODES[mode].label}${timeMs != null ? ` · ${formatMs(timeMs)}` : ''}${mono ? ' · MONOCHROME' : ''}`;
+  const shareText = `Neat-Cable · ${spec.title} (${stageLabel}) · ${MODES[mode].label}${timeMs != null ? ` · ${formatMs(timeMs)}` : ''}${mono ? ' · MONOCHROME' : ''}`;
   const playUrl = getPlayUrl();
   const resultText = shareText + '\n' + playUrl;
   const exportButtons = document.createElement('div');

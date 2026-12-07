@@ -1,8 +1,8 @@
 import { session } from '../game/store.js';
 
 /**
- * Store-driven screen router. Screens are loaded via dynamic import() —
- * Vite splits each into its own chunk (Whitepaper §2.4 LCP budget).
+ * Store-driven screen router. Vite splits dynamically imported screens into
+ * their own chunks (Whitepaper §2.4 LCP budget).
  * A screen module exports `mount(root, params)` and returns a dispose fn.
  */
 
@@ -16,7 +16,7 @@ const screens = {
 
 /** Per-screen document titles (play.js overrides with the stage name). */
 const TITLES = {
-  menu: 'Neat-Cable — Server Cable Management Puzzle',
+  menu: 'Neat-Cable | Server Cable Management Puzzle',
   levelSelect: 'Select Level · Neat-Cable',
   play: 'Playing · Neat-Cable',
   result: 'NEAT! · Neat-Cable',
@@ -45,7 +45,7 @@ export function initRouter(rootEl) {
 
 async function onState(state) {
   const route = state.route;
-  if (route === lastRoute) return; // route object identity — re-navigation always remounts
+  if (route === lastRoute) return; // new navigation creates a new route object
   lastRoute = route;
   const mySeq = ++seq;
   const loader = screens[route.name] || screens.menu;

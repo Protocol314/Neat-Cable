@@ -17,7 +17,7 @@ export function invalidateDeviceSprites() {
   spriteCache.clear();
 }
 
-const SPRITE_AREA_BUDGET = 1.2e6; // px² per sprite — caps DPR memory on The F
+const SPRITE_AREA_BUDGET = 1.2e6; // px² per sprite caps DPR memory on The F
 
 /**
  * @param {import('../engine/device.js').Device} device
@@ -51,7 +51,7 @@ function buildSprite(device, opts) {
   for (const port of device.ports) {
     drawPortBase(g, port, port.x - device.x, port.y - device.y, opts);
   }
-  // LED bases (off state) — lit overlay animates on the active layer
+  // LED bases in the off state. The lit overlay animates on the active layer.
   for (const led of device.leds) {
     g.fillStyle = '#2a2f37';
     g.beginPath();
@@ -78,7 +78,7 @@ export function drawDevices(ctx, devices, view, opts) {
 }
 
 // ---------------------------------------------------------------------------
-// Kind painters — device-local coords (0,0 .. w,h), shared top-left light.
+// Kind painters use device-local coords (0,0 .. w,h) and shared top-left light.
 // ---------------------------------------------------------------------------
 
 function label(g, device, x, y, size = 9, align = 'left', dim = false) {
@@ -443,7 +443,7 @@ function paintPrinter3d(g, device) {
   g.fillStyle = panelGrad(g, 14, h * 0.66, w - 28, 14, '#17191d', '#2a2e35', '#0d0f12');
   roundRectPath(g, 14, h * 0.66, w - 28, 14, 2);
   g.fill();
-  // control box — the I/O panel (ports live inside it)
+  // Control box with the I/O ports inside.
   g.fillStyle = panelGrad(g, 6, h - 40, w * 0.62, 40, '#191c21', '#262b33', '#0e1013');
   roundRectPath(g, 6, h - 40, w * 0.62, 40, 3);
   g.fill();
@@ -574,7 +574,7 @@ function paintPiCluster(g, device) {
 
 function paintRobotArm(g, device) {
   const { w, h } = device;
-  // pedestal — the I/O panel (ports live inside it)
+  // Pedestal with the I/O ports inside.
   g.fillStyle = panelGrad(g, w * 0.2, h - 40, w * 0.6, 40, '#2b313a', '#454c58', '#181c22');
   roundRectPath(g, w * 0.2, h - 40, w * 0.6, 40, 5);
   g.fill();
@@ -745,7 +745,7 @@ function paintMicroscope(g, device) {
 function paintHumanoid(g, device) {
   const { w, h } = device;
   const cx = w / 2;
-  // charging dock — the I/O panel (ports live inside it)
+  // Charging dock with the I/O ports inside.
   g.fillStyle = panelGrad(g, 8, h - 34, w - 16, 34, '#191c21', '#262b33', '#0e1013');
   roundRectPath(g, 8, h - 34, w - 16, 34, 5);
   g.fill();
@@ -904,7 +904,7 @@ function paintEvCar(g, device) {
     g.arc(cxw, cyw, 7, 0, Math.PI * 2);
     g.fill();
   }
-  // under-body service plate between the wheels — the I/O panel:
+  // The under-body service plate between the wheels is the I/O panel.
   // charging/diagnostic sockets face DOWN, cables drop under the car
   g.fillStyle = panelGrad(g, w * 0.3, h - 52, w * 0.4, 44, '#191c21', '#262b33', '#0e1013');
   roundRectPath(g, w * 0.3, h - 52, w * 0.4, 44, 5);
@@ -1029,7 +1029,7 @@ function paintQuantum(g, device) {
 function paintSupercomputer(g, device) {
   const { w, h } = device;
   paintGenericPanel(g, device, '#14171c');
-  // LED matrix door — deterministic twinkle pattern from the seed
+  // The LED matrix door uses a deterministic twinkle pattern from the seed.
   const cols = 12, rows = 14;
   const cellW = (w - 60) / cols, cellH = (h - 120) / rows;
   let s = device.seed >>> 0;

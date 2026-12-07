@@ -5,7 +5,7 @@ import { CONNECTORS } from '../config/connectors.js';
  *
  * A cable connects TWO designated ports (portA / portB) and is orientation
  * free: either physical end may seat in either designated port. End 0 lives
- * at particles[0], end 1 at particles[N-1]. Both ends are grabbable — mode
+ * at particles[0], end 1 at particles[N-1]. Both ends are grabbable. The mode
  * initialization decides which start seated (Cleaning) or loose (Plugging).
  *
  * @typedef {'unseated'|'grabbed'|'seatedCorrect'|'seatedWrong'|'sleeping'} CableState
@@ -42,7 +42,7 @@ import { CONNECTORS } from '../config/connectors.js';
  * @property {number} particleMax tier particle clamp
  */
 
-const SEG_TARGET = 32; // desired world px per segment — fewer particles = smoother curves + cheaper physics
+const SEG_TARGET = 32; // World px per segment. Fewer particles smooth curves and lower physics costs.
 
 /**
  * @param {{id:string, type:import('../config/connectors.js').ConnectorType,

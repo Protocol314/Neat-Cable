@@ -22,7 +22,7 @@ export function createTimer() {
 }
 
 /**
- * mm:ss.d — tabular, HUD/Result format.
+ * Tabular mm:ss.d format for the HUD and results.
  * @param {number} ms
  * @returns {string}
  */

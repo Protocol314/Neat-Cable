@@ -32,13 +32,13 @@ import { TIER_PARAMS } from '../config/tiers.js';
  */
 
 // Slack is proportional (24%) but capped in absolute terms: a 2000px
-// cross-room cable with 480px of slack piles into loops on the floor —
-// 260px of slack sags just as naturally and stays readable.
+// cross-room cable with 480px of slack piles into loops on the floor. At
+// 260px, the cable sags just as naturally and stays readable.
 const SLACK_RATIO = 0.24;
 const SLACK_MIN = 60;
 const SLACK_MAX = 260;
-// usb_a is directional too: hosts (PCs/servers) are 'src', gadgets 'sink' —
-// an Arduino can never plug into another Arduino.
+// usb_a is directional too: hosts (PCs/servers) are 'src', and gadgets are 'sink'.
+// An Arduino can never plug into another Arduino.
 const DIRECTIONAL = new Set(['hdmi', 'displayport', 'usb_c', 'usb_a']);
 
 /** @param {import('../engine/cable.js').Cable} c */
@@ -149,7 +149,7 @@ function assignCables(scene, count, rnd, tier) {
     return bi === -1 ? null : list.splice(bi, 1)[0];
   }
 
-  // build candidate pairs per type — [sinkSide, srcSide] ordering
+  // Build candidate pairs per type in [sinkSide, srcSide] order.
   const pairsByType = new Map();
   for (const [type, ports] of byType) {
     const pairs = [];
@@ -222,7 +222,7 @@ function assignCables(scene, count, rnd, tier) {
 /**
  * Color assignment: walk cables in portA-position order and cycle the
  * palette so horizontally adjacent cables always differ. Monochrome is a
- * render-time decision — colors are always assigned.
+ * render-time decision. Colors are always assigned.
  */
 function assignColors(cables, portsById, rnd) {
   const order = cables.slice().sort((a, b) => {

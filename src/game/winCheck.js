@@ -1,6 +1,6 @@
 /**
  * Win condition: every cable has BOTH ends seated in its two designated
- * ports (orientation free — either end may take either port).
+ * ports (either end may take either port).
  */
 
 /**

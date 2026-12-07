@@ -93,7 +93,7 @@ export function loadLevel(spec, mode, monochrome) {
     }
   }
 
-  /** Light active-active repulsion — the "tangle feel". */
+  /** Light repulsion between active cables creates the tangle feel. */
   function applyRepulsion(active) {
     if (active.length < 2 || active.length > 8) return;
     for (let i = 0; i < active.length; i++) {
@@ -193,7 +193,7 @@ export function loadLevel(spec, mode, monochrome) {
     return best;
   }
 
-  /** Nearest FREE, type-matching port within r — the snap candidate. */
+  /** The nearest free port of the matching type within r is the snap candidate. */
   function findSnapPort(cable, wx, wy, r) {
     const near = portGrid.queryCircle(wx, wy, r);
     let best = null, bd = Infinity;

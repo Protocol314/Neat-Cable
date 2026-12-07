@@ -1,13 +1,13 @@
 /**
- * Sleep / bake — THE performance core (Technical Whitepaper §4.3 B, §7.2).
+ * Sleep and baking are central to performance (Technical Whitepaper §4.3 B, §7.2).
  *
  * Spec semantics: a correctly seated cable that stays quiet for SLEEP_AFTER
  * frames enters state 'sleeping', gets its path baked, and leaves the physics
  * loop (static render layer only).
  *
  * Extension for The F scale: wrong-seated (Cleaning start) and settled
- * unseated cables (Plugging start) also become `dormant` — physics-skipped
- * and baked — WITHOUT changing their CableState. This is safe because cables
+ * unseated cables (Plugging start) also become `dormant`, skipping physics
+ * and baking their geometry without changing their CableState. Cables
  * exert no forces on each other except the optional active-active repulsion,
  * which only ever runs between awake cables. Dormant cables wake on grab.
  */

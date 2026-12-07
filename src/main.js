@@ -7,7 +7,7 @@ import { setSoundEnabled } from './audio/sfx.js';
 /**
  * Boot (Technical Whitepaper §4.2 step 1):
  * load persisted settings → apply → hand the app root to the router.
- * No backend, no accounts — everything runs client-side.
+ * Everything runs client-side without a backend or accounts.
  */
 
 setSoundEnabled(getSettings().sound);

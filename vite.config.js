@@ -8,7 +8,7 @@ import { defineConfig } from 'vite';
 /**
  * Dev-only: the production CSP meta blocks Vite's HMR WebSocket
  * (`'self'` does not cover the ws: scheme in all browsers). Widen
- * connect-src for `vite dev` / `vite preview` ONLY — the built
+ * connect-src for `vite dev` / `vite preview` only. The built
  * index.html ships the strict policy untouched.
  */
 const devRelaxCsp = {

@@ -4,7 +4,7 @@
  */
 
 /**
- * mulberry32 — tiny, fast, deterministic PRNG.
+ * mulberry32 is a tiny, fast, deterministic PRNG.
  * @param {number} seed
  * @returns {() => number} uniform float in [0, 1)
  */

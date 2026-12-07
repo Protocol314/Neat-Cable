@@ -1,5 +1,5 @@
 /**
- * Manifest + generator smoke test (runs in Node — the gen chain is DOM-free).
+ * Manifest and generator smoke test. The generator works in Node without a DOM.
  *   node scripts/validate-levels.mjs
  *
  * Verifies the archived levels and the release course in both modes:

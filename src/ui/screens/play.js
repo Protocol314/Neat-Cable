@@ -1,6 +1,6 @@
 import { navigate } from '../router.js';
 import { session } from '../../game/store.js';
-import { COURSE_LEVELS, getLevel } from '../../config/levels.js';
+import { COURSE_LEVELS } from '../../config/levels.js';
 import { TIER_PARAMS } from '../../config/tiers.js';
 import { loadLevel } from '../../game/level.js';
 import { createTimer, formatMs } from '../../game/timer.js';
@@ -27,20 +27,18 @@ const MM_W = 200;
 
 /**
  * @param {HTMLElement} root
- * @param {{levelId: string, mode?: string, course?: boolean, catalog?: string}} params
+ * @param {{levelId?: string, mode?: string}} [params]
  * @returns {() => void} dispose
  */
-export function mount(root, params) {
-  const spec = getLevel(params.levelId);
+export function mount(root, params = {}) {
+  const spec = COURSE_LEVELS.find(({ id }) => id === params.levelId);
   if (!spec) {
-    navigate('menu');
+    navigate('levelSelect');
     return () => {};
   }
   const mode = Object.prototype.hasOwnProperty.call(MODES, params.mode) ? params.mode : 'cleaning';
   const isView = mode === 'view'; // spectator: camera only, no interaction
   const layout = mode === 'plugging' ? 'plugging' : 'cleaning';
-  const courseNumber = params.course === true ? COURSE_LEVELS.findIndex(({ id }) => id === spec.id) + 1 : 0;
-  const catalog = params.catalog === 'archive' ? 'archive' : 'course';
   const lesson = !isView && (layout === 'cleaning' || spec.intro === 'connect') ? spec.intro : null;
   const focusWorkspace = !!lesson || (!isView && !!spec.courseGroup);
   const courseHint = !isView && layout === 'cleaning' && spec.courseHint;
@@ -48,9 +46,7 @@ export function mount(root, params) {
   const startMono = !!session.get().monochrome;
   let monoPure = startMono; // stays true only if mono was on for the whole run
 
-  const stageLabel = courseNumber
-    ? 'COURSE ' + String(courseNumber).padStart(2, '0')
-    : TIER_PARAMS[spec.tier].label.toUpperCase() + ' ' + String(spec.index).padStart(2, '0');
+  const stageLabel = 'COURSE ' + String(spec.index).padStart(2, '0');
   document.title = `${stageLabel} · ${spec.title} (${MODES[mode].label}) · Neat-Cable`;
 
   const host = document.createElement('div');
@@ -76,9 +72,8 @@ export function mount(root, params) {
   let workArea = null;
   let blockedPort = null;
 
-  // Build on the next frame so the loading veil paints first —
-  // levelGen + settle for The F takes a few hundred ms. The setTimeout
-  // fallback covers hidden/background tabs where rAF never fires.
+  // Let the loading veil paint before generation and settle. The timeout
+  // fallback covers hidden tabs where requestAnimationFrame never fires.
   let built = false;
   const kickBuild = () => {
     if (disposed || built) return;
@@ -130,10 +125,9 @@ export function mount(root, params) {
       mode,
       stageLabel,
       onMenu: () => {
-        if (finished) return; // win settle window — result screen is coming
+        if (finished) return; // let the result screen open after settling
         sfx('ui');
-        if (courseNumber) navigate('menu');
-        else navigate('levelSelect', { catalog });
+        navigate('menu');
       },
       onReset: doReset,
       onToggleMono: () => {
@@ -249,10 +243,10 @@ export function mount(root, params) {
   }
 
   function doReset() {
-    if (finished) return; // win settle window — result screen is coming
+    if (finished) return; // let the result screen open after settling
     sfx('ui');
     // deterministic levelGen → identical initial state on remount
-    navigate('play', { levelId: spec.id, mode, course: !!courseNumber, catalog });
+    navigate('play', { levelId: spec.id, mode });
   }
 
   function onWin() {
@@ -292,7 +286,7 @@ export function mount(root, params) {
       const playCanvas = captureScene(renderer, undefined, undefined, { monochrome: mono });
       return buildResultCard({ playCanvas, spec, mode, stageLabel, monochrome: mono, timeMs, best, isRecord });
     };
-    session.set({ lastResult: { spec, mode, stageLabel, courseNumber, catalog, mono, timeMs, best, isRecord, persistent, renderCard } });
+    session.set({ lastResult: { spec, mode, stageLabel, mono, timeMs, best, isRecord, persistent, renderCard } });
     navigate('result');
   }
 

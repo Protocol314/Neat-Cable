@@ -120,15 +120,21 @@ test('the revised course keeps old clears without comparing old best times', asy
   assert.equal(values.get('neatcable.progress.v2:initial:easy-02@2:cleaning:color:1200'), '1');
 });
 
-test('the 12-stage course retains its teaching groups and the archive order', () => {
-  assert.equal(COURSE_LEVELS.length, 12);
+test('the 24-stage course has six stages per group in increasing order', () => {
+  assert.equal(COURSE_LEVELS.length, 24);
   assert.deepEqual(COURSE_LEVELS.slice(0, 3), LEVELS.slice(0, 3));
-  assert.deepEqual(COURSE_LEVELS.slice(3).map(({ courseGroup }) => courseGroup), [
-    'maker', 'maker', 'maker', 'maker', 'rack', 'rack', 'rack', 'research', 'research',
-  ]);
+  for (const [offset, group] of ['desk', 'maker', 'rack', 'research'].entries()) {
+    const chapter = COURSE_LEVELS.slice(offset * 6, (offset + 1) * 6);
+    assert(chapter.every(({ courseGroup }) => (courseGroup || 'desk') === group));
+    assert(chapter.every((stage, index) => index === 0 || stage.cableCount >= chapter[index - 1].cableCount));
+  }
+  assert.equal(COURSE_LEVELS.at(-1).cableCount, 20);
   assert.equal(LEVELS.length, 50);
   assert.equal(nextLevel('easy-03').id, 'easy-04');
-  for (const level of COURSE_LEVELS) assert.equal(getLevel(level.id), level);
+  for (const [index, level] of COURSE_LEVELS.entries()) {
+    assert.equal(level.index, index + 1);
+    assert.equal(getLevel(level.id), level);
+  }
 });
 
 test('course boards after First Boot leave room for separate socket bezels', () => {
@@ -182,6 +188,6 @@ for (const spec of COURSE_LEVELS) {
   });
 }
 
-test('both optional archive challenges remain solvable', (t) => {
+test('the preserved archive layouts remain solvable for compatibility', (t) => {
   for (const id of ['hard-10', 'the_f-10']) solveCleaning(t, getLevel(id));
 });

@@ -6,11 +6,11 @@ import { glowDot, MONO_FONT } from './lighting.js';
 
 /**
  * Layered-canvas orchestration:
- *   scene  — room + devices; redrawn only on camera change (sprites blitted)
- *   static — sleeping/dormant cables from baked paths; redrawn on camera
+ *   scene: room and device sprites redrawn only on camera change
+ *   static: baked paths for sleeping or dormant cables redrawn on camera
  *            change or sleep/wake transitions
- *   active — every frame: awake cables, port overlays, link-status LEDs,
- *            snap glow + label readout
+ *   active: awake cables, port overlays, link-status LEDs, snap glow, and label
+ *            readout drawn every frame
  * DPR is clamped to 2. View culling uses cable bboxes and device rects.
  *
  * Visibility aids (dense-scene gameplay):
@@ -152,8 +152,8 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       const l = layers.static;
       clearLayer(l);
       camera.applyTo(l.ctx);
-      // color-mode assist markers live here: they only change with occupancy,
-      // which always marks this layer dirty — no per-frame cost
+      // Color-mode assist markers only change when port occupancy changes,
+      // which already marks this layer dirty.
       if (!mono && lesson !== 'match-labels' && zoom >= 0.35) {
         for (const p of level.ports) {
           if (!p.correctCableId) continue;
@@ -207,7 +207,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       drawSnapReadout(ctx, input.snapPort, zoom);
     }
 
-    // awake cables — grabbed cable drawn last (on top)
+    // Draw the grabbed cable last so it sits above the other awake cables.
     const many = level.cables.length > 40;
     let grabbedCable = null;
     for (const c of level.cables) {

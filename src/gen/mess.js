@@ -4,11 +4,11 @@ import { shuffle } from './rng.js';
 /**
  * Mode initial states.
  *
- * Cleaning (timed): every cable hangs off its equipment — end 0 starts
+ * Cleaning (timed): every cable hangs off its equipment. End 0 starts
  * correctly seated in portA, while end 1 is either seated in a WRONG port of
  * its type (derangement inside the type group) or dangling loose.
  *
- * Plugging (untimed): cables are brand new — both ends unplugged, folded in
+ * Plugging (untimed): both ends of each new cable are unplugged and folded in
  * coils along the staging strip on the floor. The player plugs BOTH ends.
  */
 
@@ -110,7 +110,7 @@ function seatInit(cable, end, port) {
 
 /**
  * Tangled route: control point nudged sideways + a sag scaled by messiness.
- * Offsets stay moderate — high tiers should read as crossing catenaries, not
+ * Offsets stay moderate so high tiers read as crossing catenaries, not
  * spaghetti loops (excess curl was the #1 readability complaint).
  */
 function layTangled(cable, src, dst, rnd, mess) {
