@@ -1,8 +1,15 @@
 # Neat-Cable
 
+[![GitHub stars](https://img.shields.io/github/stars/Protocol314/Neat-Cable?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/stargazers)
+[![GitHub last commit](https://img.shields.io/github/last-commit/Protocol314/Neat-Cable/main?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/commits/main/)
+
 **A Game About Organizing Complex Wiring 🔌** Untangle an absurdly messy server room in this physics puzzle. Every port has exactly one right cable. Put the cables in order and share your "NEAT!" result.
 
-The web release is planned for [protocol314.github.io/Neat-Cable](https://protocol314.github.io/Neat-Cable/). See below to play locally.
+The public game is planned for Cloudflare Workers. [Run the game locally](#running-it) while the public address is being confirmed.
+
+![Neat-Cable game preview](public/og.jpg)
+
+[한국어](README-KR.md) · [V1 legacy source](https://github.com/Protocol314/Neat-Cable/tree/legacy-v1.0.0)
 
 - **Static browser game** — progress and settings live in `localStorage`.
 - **Zero runtime dependencies** — physics, rendering, state, audio and sharing are all standard Web APIs. The only dev dependency is Vite.
@@ -85,8 +92,8 @@ npm run preview    # serve the production build locally
 
 `vite build` emits a fully static `dist/` folder. `base: './'` is preset in `vite.config.js`, so the bundle is relocatable to any origin **or sub-path** with no config changes:
 
-- **GitHub Pages (this repo)** — `.github/workflows/deploy.yml` runs tests, the build and a `dist/` check on pushes to `main` and on pull requests targeting it. Once Pages is configured to use GitHub Actions, run **Deploy to GitHub Pages** manually from `main` to publish.
-- **Netlify / Vercel / Cloudflare Pages** — build command `npm run build`, output directory `dist`.
+- **Cloudflare Workers** — build with `npm run build` and use `dist/` as the Wrangler static assets directory. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+- **GitHub Actions** — `.github/workflows/deploy.yml` runs tests, the build and a `dist/` check on pushes to `main` and on pull requests targeting it.
 - **Any static file server** — copy `dist/` and serve it. Nothing else is needed.
 
 The game serves its assets from the same origin and uses system fonts. The production page's Content Security Policy permits scripts and connections from that origin. Vite's development server separately allows WebSocket connections for hot reload.
@@ -99,7 +106,7 @@ The result card is created on the device. **Save PNG** downloads the card, **Cop
 
 ### SEO / meta
 
-The bundle ships with OG/Twitter cards, JSON-LD (`VideoGame`), `og.jpg` (1200×630, rendered by the game itself), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest`. The canonical URL is `https://protocol314.github.io/Neat-Cable/`. If the game moves to a custom domain, update `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, and `scripts/test-share.mjs`.
+The bundle ships with OG/Twitter cards, JSON-LD (`VideoGame`), `og.jpg` (1200×630, rendered by the game itself), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest`. When setting the public hostname, update `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, and `scripts/test-share.mjs` together.
 
 ## Architecture
 

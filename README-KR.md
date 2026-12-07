@@ -1,8 +1,15 @@
 # Neat-Cable (한국어)
 
+[![GitHub 스타](https://img.shields.io/github/stars/Protocol314/Neat-Cable?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/stargazers)
+[![GitHub 최근 커밋](https://img.shields.io/github/last-commit/Protocol314/Neat-Cable/main?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/commits/main/)
+
 **서버 케이블 정리 물리 퍼즐.** 난장판이 된 서버실을 정리하세요 — 모든 포트에는 정확히 하나의 올바른 케이블이 있습니다. 혼돈을 질서로 바꾸고, 완성된 "NEAT!" 장면을 이미지로 공유하세요.
 
-웹 공개 예정 주소는 [protocol314.github.io/Neat-Cable](https://protocol314.github.io/Neat-Cable/)입니다. 로컬 실행 방법은 아래에서 확인할 수 있습니다.
+웹 공개는 Cloudflare Workers에서 진행할 예정입니다. 공개 주소가 확정되기 전에는 [로컬에서 실행](#실행-방법)할 수 있습니다.
+
+![Neat-Cable 게임 미리보기](public/og.jpg)
+
+[English](README.md) · [V1 레거시 소스](https://github.com/Protocol314/Neat-Cable/tree/legacy-v1.0.0)
 
 - **정적 브라우저 게임** — 진행도와 설정은 브라우저의 `localStorage`에 저장됩니다.
 - **런타임 의존성 0** — 물리·렌더링·상태·오디오·공유 전부 표준 웹 API로 구현. 개발 의존성은 Vite 하나뿐입니다.
@@ -81,8 +88,8 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 `vite build`가 완전 정적인 `dist/` 폴더를 생성합니다. `vite.config.js`에 `base: './'`가 설정되어 있어 **어떤 오리진·서브패스**에도 설정 변경 없이 배포할 수 있습니다:
 
-- **GitHub Pages(이 저장소)** — `.github/workflows/deploy.yml`은 `main` 푸시와 `main`을 대상으로 하는 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 실행합니다. Pages 게시 소스를 GitHub Actions로 설정한 뒤 `main`에서 **Deploy to GitHub Pages**를 수동 실행하면 배포됩니다.
-- **Netlify / Vercel / Cloudflare Pages** — 빌드 명령 `npm run build`, 출력 디렉터리 `dist`.
+- **Cloudflare Workers** — `npm run build`로 빌드하고 `dist/`를 Wrangler의 정적 에셋 디렉터리로 사용합니다. [Workers 정적 에셋 문서](https://developers.cloudflare.com/workers/static-assets/)
+- **GitHub Actions** — `.github/workflows/deploy.yml`은 `main` 푸시와 `main`을 대상으로 하는 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 실행합니다.
 - **임의의 정적 파일 서버** — `dist/`를 복사해서 서빙하면 끝.
 
 게임은 같은 출처에서 리소스를 요청하고 시스템 폰트를 사용합니다. 배포판의 Content Security Policy는 같은 출처의 스크립트와 연결을 허용합니다. Vite 개발 서버는 핫 리로드에 필요한 WebSocket 연결을 별도로 허용합니다.
@@ -95,7 +102,7 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 ### SEO / 메타
 
-번들에는 OG/트위터 카드, JSON-LD(`VideoGame`), 게임 자체 렌더러로 생성한 `og.jpg`(1200×630), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`가 포함됩니다. 표준 URL은 `https://protocol314.github.io/Neat-Cable/`입니다. 커스텀 도메인으로 이전하면 `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, `scripts/test-share.mjs`의 주소를 갱신합니다.
+번들에는 OG/트위터 카드, JSON-LD(`VideoGame`), 게임 자체 렌더러로 생성한 `og.jpg`(1200×630), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`가 포함됩니다. 공개 주소를 정할 때 `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, `scripts/test-share.mjs`의 주소를 함께 갱신합니다.
 
 ## 아키텍처
 
