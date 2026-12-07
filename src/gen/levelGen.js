@@ -69,8 +69,11 @@ export function levelGen(spec, mode, monochrome) {
     setRestLength(c, Math.max(minLenFor(c), need + slack));
   }
 
-  if (mode === 'cleaning') seedMessyState(cables, scene, portsById, rnd, tier, spec.intro, spec.scrambleCycle);
-  else stageUnplugged(cables, scene, portsById, rnd, tier);
+  if (mode === 'cleaning') {
+    seedMessyState(cables, scene, portsById, rnd, tier, spec.intro, spec.scrambleCycle, spec.looseEndOffsets);
+  } else {
+    stageUnplugged(cables, scene, portsById, rnd, tier);
+  }
 
   assignColors(cables, portsById, rnd);
 

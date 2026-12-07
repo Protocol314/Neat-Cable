@@ -23,6 +23,7 @@
  * @property {'desk'|'maker'|'rack'|'research'} [courseGroup] campaign section
  * @property {string} [courseHint] guidance for the mechanic introduced by this course
  * @property {0|2|3} [scrambleCycle] length of the authored swap, or zero for loose ends
+ * @property {Record<string, number>} [looseEndOffsets] horizontal world offsets for loose Cleaning ends, by target port label
  */
 
 /** @type {LevelSpec[]} */
@@ -97,7 +98,7 @@ const COURSE_ADDITIONS = [
 
   { id: 'course-04', tier: 'middle', index: 7, title: 'Bench Power', seed: 65111, sceneTemplateId: 'course-bench-power', cableCount: 4, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Power and data plugs have different shapes. Match each end to its port ID.' },
   { id: 'course-05', tier: 'middle', index: 8, title: 'Board Links', seed: 65233, sceneTemplateId: 'course-board-links', cableCount: 5, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Read the letter for the device, then the port number.' },
-  { id: 'course-16', tier: 'middle', index: 9, title: 'Bench Switch', seed: 66403, sceneTemplateId: 'course-bench-switch', cableCount: 6, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Check the row above the bench for network sockets.' },
+  { id: 'course-16', tier: 'middle', index: 9, title: 'Bench Switch', seed: 66403, sceneTemplateId: 'course-bench-switch', cableCount: 6, recordRevision: 2, courseGroup: 'maker', scrambleCycle: 0, looseEndOffsets: { A01: -240, B03: 40 }, courseHint: 'Check the row above the bench for network sockets.' },
   { id: 'course-06', tier: 'middle', index: 10, title: 'Swap the Pair', seed: 65309, sceneTemplateId: 'course-swap-pair', cableCount: 6, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Two plugs trade places. Unplug one before moving the other.' },
   { id: 'course-17', tier: 'middle', index: 11, title: 'Bench Console', seed: 66509, sceneTemplateId: 'course-bench-console', cableCount: 7, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Work through the console and bench one device at a time.' },
   { id: 'course-07', tier: 'middle', index: 12, title: 'Maker Handoff', seed: 65413, sceneTemplateId: 'course-maker-handoff', cableCount: 8, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Clear the swapped pair, then finish the bench links.' },

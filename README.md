@@ -63,7 +63,7 @@ An optional **Monochrome** palette removes all color cues for a much harder run 
 |---|---|
 | Drag a connector (either end of a cable) | Grab / route that end |
 | Release near a compatible port | Seat (snap + magnetic easing) |
-| Tap a connector and then a port / open Choose connections | Select and route by pointer or keyboard |
+| Tap a connector or its separated tag, then a port / open Choose connections | Select and route by pointer or keyboard |
 | Drag empty space / Space + drag / right-drag | Pan camera |
 | Mouse wheel / pinch / mobile `+` and `−` | Zoom the board |
 | `R` | Reset level |

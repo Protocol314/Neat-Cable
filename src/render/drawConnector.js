@@ -91,7 +91,7 @@ export function drawConnector(ctx, o) {
   ctx.drawImage(s.canvas, -s.ox, -s.oy, s.w, s.h);
   ctx.restore();
 
-  if (o.tag) drawTag(ctx, o, spec);
+  if (o.tag) drawTag(ctx, o);
 }
 
 function paintHousing(ctx, type, cableColor, spec, w, h) {
@@ -203,15 +203,24 @@ function shade0(color, f) {
   return color.startsWith('#') ? shade(color, f) : color;
 }
 
-/** Destination tag flag: the pending port label(s) riding near the connector. */
-function drawTag(ctx, o, spec) {
+/** Position the destination flag along the same axis as its connector. */
+export function connectorTagGeometry(o) {
   const angle = o.angle ?? Math.PI / 2;
   const zoom = o.zoom ?? 1;
   const k = o.readableTag ? Math.max(1, 12 / (8.5 * zoom)) : 1;
-  const dist = spec.housing.h + 13 * k;
-  const tx = o.x + Math.cos(angle) * dist;
-  const ty = o.y + Math.sin(angle) * dist;
-  const w = (o.tag.length * 6.2 + 9) * k, h = 13 * k;
+  const dist = CONNECTORS[o.type].housing.h + 13 * k;
+  return {
+    tx: o.x + Math.cos(angle) * dist,
+    ty: o.y + Math.sin(angle) * dist,
+    w: (o.tag.length * 6.2 + 9) * k,
+    h: 13 * k,
+    k,
+  };
+}
+
+/** Destination tag flag: the pending port label(s) riding near the connector. */
+function drawTag(ctx, o) {
+  const { tx, ty, w, h, k } = connectorTagGeometry(o);
   roundRectPath(ctx, tx - w / 2, ty - h / 2, w, h, 3 * k);
   ctx.fillStyle = 'rgba(13,15,18,0.9)';
   ctx.fill();

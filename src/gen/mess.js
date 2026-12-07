@@ -20,8 +20,9 @@ import { shuffle } from './rng.js';
  * @param {{messiness: number}} tier
  * @param {import('../config/levels.js').LevelSpec['intro']} [intro]
  * @param {import('../config/levels.js').LevelSpec['scrambleCycle']} [scrambleCycle]
+ * @param {import('../config/levels.js').LevelSpec['looseEndOffsets']} [looseEndOffsets]
  */
-export function seedMessyState(cables, scene, portsById, rnd, tier, intro, scrambleCycle) {
+export function seedMessyState(cables, scene, portsById, rnd, tier, intro, scrambleCycle, looseEndOffsets) {
   // End 0 → its own portA: cables emerge from the equipment side.
   for (const c of cables) {
     seatInit(c, 0, portsById.get(c.portAId));
@@ -57,7 +58,8 @@ export function seedMessyState(cables, scene, portsById, rnd, tier, intro, scram
       if (cable.restLength < d * 1.08) setRestLength(cable, d * 1.08 + 30);
       layTangled(cable, a, b, rnd, tier.messiness);
     } else {
-      layDangling(cable, a, scene, rnd);
+      const offset = looseEndOffsets?.[portsById.get(cable.portBId).label] ?? 0;
+      layDangling(cable, a, scene, rnd, offset);
     }
     cable.state = deriveCableState(cable, portsById);
   }
@@ -123,8 +125,8 @@ function layTangled(cable, src, dst, rnd, mess) {
 }
 
 /** Free-hanging cable from its seated equipment end. */
-function layDangling(cable, src, scene, rnd) {
-  const ex = src.x + (rnd() - 0.5) * 140;
+function layDangling(cable, src, scene, rnd, offset) {
+  const ex = src.x + (rnd() - 0.5) * 140 + offset;
   const ey = Math.min(src.y + cable.restLength * 0.85, scene.world.floorY);
   layParticlesCurve(cable, src.x, src.y, (src.x + ex) / 2, (src.y + ey) / 2 + 40, ex, ey);
 }

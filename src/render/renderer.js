@@ -124,8 +124,10 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
   /**
    * @param {number} now
    */
-  function render(now) {
+  let lastHiddenTags = null;
+  function render(now, hiddenTags = null) {
     updateQuality(now);
+    if (hiddenTags !== lastHiddenTags) { lastHiddenTags = hiddenTags; staticDirty = true; }
     const mono = getMono();
     if (mono !== lastMono) { lastMono = mono; staticDirty = true; }
     if (camera.rev !== camRev) { camRev = camera.rev; sceneDirty = true; staticDirty = true; }
@@ -169,7 +171,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       for (const c of level.cables) {
         if (!c.dormant) continue;
         if (!inView(c.bbox, view)) continue;
-        drawCable(l.ctx, c, { portsById, mono, zoom, showTag, readableTags: benchTags });
+        drawCable(l.ctx, c, { portsById, mono, zoom, showTag, hiddenTags, readableTags: benchTags });
       }
       staticDirty = false;
     }
@@ -220,7 +222,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       const hovered = markedCable?.cable === c;
       drawCable(ctx, c, {
         portsById, mono, zoom,
-        showTag, readableTags: benchTags || (!!courseGroup && hovered),
+        showTag, hiddenTags, readableTags: benchTags || (!!courseGroup && hovered),
         hoverEnd: hovered ? markedCable.end : null,
         highlight: !!hovered,
       });
@@ -230,7 +232,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     if (markedCable?.cable.dormant) {
       drawCable(ctx, markedCable.cable, {
         portsById, mono, zoom,
-        showTag, readableTags: benchTags || !!courseGroup,
+        showTag, hiddenTags, readableTags: benchTags || !!courseGroup,
         hoverEnd: markedCable.end,
         highlight: true,
       });
@@ -238,7 +240,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     if (grabbedCable) {
       drawCable(ctx, grabbedCable, {
         portsById, mono, zoom,
-        showTag, readableTags: benchTags || !!courseGroup,
+        showTag, hiddenTags, readableTags: benchTags || !!courseGroup,
         grabbed: true,
         highlight: true,
       });

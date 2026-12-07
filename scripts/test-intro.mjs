@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import { setSoundEnabled } from '../src/audio/sfx.js';
 import { CONNECTORS } from '../src/config/connectors.js';
 import { COURSE_LEVELS, LEVELS, getLevel, nextLevel } from '../src/config/levels.js';
-import { attachInput } from '../src/engine/input.js';
+import { createCamera } from '../src/engine/camera.js';
+import { attachInput, GRAB_PX } from '../src/engine/input.js';
 import { loadLevel } from '../src/game/level.js';
 import { levelGen } from '../src/gen/levelGen.js';
 
 globalThis.window = new EventTarget();
+globalThis.Path2D ??= class Path2D { moveTo() {} bezierCurveTo() {} };
 setSoundEnabled(false);
 
 function startStage(t, levelId, mode = 'cleaning') {
@@ -148,6 +150,46 @@ test('course boards after First Boot leave room for separate socket bezels', () 
         const overlapsY = Math.abs(port.y - other.y) < (shape.h + otherShape.h) / 2 + 6;
         assert(!(overlapsX && overlapsY), spec.id + ': overlapping bezels for ' + port.label + ' and ' + other.label);
       }
+    }
+  }
+});
+
+test('Bench Switch loose ends remain separately tappable after settling at 320px', () => {
+  const spec = COURSE_LEVELS[8];
+  const original = levelGen({ ...spec, looseEndOffsets: undefined }, 'cleaning', false);
+  const game = loadLevel(spec, 'cleaning', false);
+  const topology = ({ cables }) => cables.map(({ portAId, portBId, type, restLength, color }) => (
+    [portAId, portBId, type, restLength, color]
+  ));
+  assert.deepEqual(topology(game.level), topology(original));
+  game.settle();
+
+  const points = game.level.cables.flatMap((cable) => [
+    game.endPos(cable, 0), game.endPos(cable, 1),
+    game.portsById.get(cable.portAId), game.portsById.get(cable.portBId),
+  ]);
+  const xs = points.map(({ x }) => x), ys = points.map(({ y }) => y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const camera = createCamera();
+  camera.setViewport(320, 700, 1);
+  camera.fitWorld(game.level.world);
+  camera.fitRegion({ x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }, { left: 48, right: 48 });
+
+  const loose = game.level.cables.filter((cable) => !cable.ends[1].seatedPortId);
+  const screenPoints = loose.map((cable) => {
+    const { x, y } = game.endPos(cable, 1);
+    const point = camera.worldToScreen(x, y);
+    for (const dx of [-8, 0, 8]) {
+      const tap = camera.screenToWorld(point.x + dx, point.y);
+      const hit = game.hitConnector(tap.x, tap.y, GRAB_PX * 1.8 / camera.zoom);
+      assert.equal(hit?.cable.id, cable.id);
+      assert.equal(hit.end, 1);
+    }
+    return point;
+  });
+  for (const [i, first] of screenPoints.entries()) {
+    for (const second of screenPoints.slice(i + 1)) {
+      assert(Math.hypot(first.x - second.x, first.y - second.y) >= 30);
     }
   }
 });

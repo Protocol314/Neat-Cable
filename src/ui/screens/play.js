@@ -10,6 +10,7 @@ import { attachInput } from '../../engine/input.js';
 import { createRenderer } from '../../render/renderer.js';
 import { createHUD } from '../hud.js';
 import { createConnectionPicker } from '../connectionPicker.js';
+import { createLooseHandles } from '../looseHandles.js';
 import { buildResultCard } from '../shareCard.js';
 import { captureScene } from '../../share/capture.js';
 import { getSettings, getBest, saveBest, markCleared, isProgressPersistent } from '../../storage/progress.js';
@@ -67,6 +68,7 @@ export function mount(root, params = {}) {
   let finished = false;
   let game = null, camera = null, renderer = null, input = null, loop = null;
   let hud = null, timer = null, picker = null;
+  let looseHandles = null;
   let zoomControls = null;
   let mmCanvas = null, mmCtx = null, mmMap = null, mmW = MM_W, mmH = 120;
   let resizeTimer = 0;
@@ -119,7 +121,10 @@ export function mount(root, params = {}) {
       compactView,
       settings,
     });
-    game.onStaticChange = () => renderer.markStatic();
+    game.onStaticChange = () => {
+      renderer.markStatic();
+      looseHandles?.invalidate();
+    };
 
     timer = createTimer();
 
@@ -170,6 +175,7 @@ export function mount(root, params = {}) {
       hud.setProgress(ws);
       picker?.refresh();
       refreshLesson();
+      looseHandles?.invalidate();
     };
     if (!isView) game.onWin = onWin;
 
@@ -178,6 +184,10 @@ export function mount(root, params = {}) {
       || game.level.world.w / Math.max(1, host.clientWidth) > 2.4);
     if (needMini) buildMinimap();
     buildZoomControls();
+    if (!isView) looseHandles = createLooseHandles(host, game, camera, input, {
+      tags: settings.tags || lesson === 'match-labels' || lesson === 'free-port',
+      readableTags: !!lesson || spec.courseGroup === 'desk' || spec.courseGroup === 'maker',
+    });
 
     window.addEventListener('resize', onResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
@@ -265,7 +275,9 @@ export function mount(root, params = {}) {
       renderer.resize();
       if (!fitted || focusWorkspace) fitInitialView();
     }
-    renderer.render(now);
+    const showHandles = compactView.matches && !finished && input.state.mode === 'idle';
+    const hiddenTags = looseHandles?.update(showHandles, session.get().monochrome);
+    renderer.render(now, hiddenTags);
     if (timed) hud.setTimer(formatMs(timer.elapsed()));
     if (mmCtx) mmMap = drawMinimap(mmCtx, mmW, mmH, game.level, camera);
   }
@@ -327,6 +339,7 @@ export function mount(root, params = {}) {
       renderer.resize();
       if (mmCanvas) resizeMinimap();
       if (sizeChanged && (!fitted || focusWorkspace)) fitInitialView();
+      looseHandles?.invalidate();
     }, 120);
   }
 

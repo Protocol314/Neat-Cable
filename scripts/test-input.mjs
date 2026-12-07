@@ -7,6 +7,7 @@ import { getLevel } from '../src/config/levels.js';
 import { createCamera } from '../src/engine/camera.js';
 import { attachInput } from '../src/engine/input.js';
 import { loadLevel } from '../src/game/level.js';
+import { layoutLooseHandles, LOOSE_HANDLE_HEIGHT, LOOSE_HANDLE_WIDTH } from '../src/ui/looseHandleLayout.js';
 
 globalThis.Path2D = class {
   moveTo() {}
@@ -61,6 +62,61 @@ function firstBoot(t) {
     game, cable, from, goal, loose: { ...game.endPos(cable, 1) }, pointer, tap, input, starts, outcomes,
   };
 }
+
+test('crowded touch handles leave room for controls and unmarked connectors', () => {
+  const ends = [
+    { id: 'a', x: 140, y: 168 },
+    { id: 'b', x: 142, y: 170 },
+    { id: 'ordinary', x: 185, y: 168 },
+    { id: 'offscreen', x: -2, y: 168 },
+  ];
+  const blocked = { left: 0, top: 0, right: 320, bottom: 150 };
+  const handles = layoutLooseHandles(ends, 320, 560, [blocked]);
+  assert.deepEqual([...handles.keys()], ['a', 'b']);
+  for (const { x, y } of handles.values()) {
+    assert(y - LOOSE_HANDLE_HEIGHT / 2 >= blocked.bottom);
+    assert(Math.abs(x - ends[2].x) >= LOOSE_HANDLE_WIDTH / 2
+      || Math.abs(y - ends[2].y) >= LOOSE_HANDLE_HEIGHT / 2);
+  }
+  assert.deepEqual(handles, layoutLooseHandles(ends, 320, 560, [blocked]));
+});
+
+test('overlapping destination flags get handles even when their connectors are apart', () => {
+  const ends = [
+    { id: 'a', x: 100, y: 168, tagX: 138, tagY: 180 },
+    { id: 'b', x: 156, y: 168, tagX: 145, tagY: 180 },
+  ];
+  const handles = layoutLooseHandles(ends, 320, 560);
+  assert.deepEqual([...handles.keys()], ['a', 'b']);
+  for (const { x, y } of handles.values()) {
+    for (const end of ends) {
+      assert(Math.abs(x - end.x) >= LOOSE_HANDLE_WIDTH / 2
+        || Math.abs(y - end.y) >= LOOSE_HANDLE_HEIGHT / 2);
+    }
+  }
+});
+
+test('dense touch handles occupy independent cells on small mobile boards', () => {
+  const ends = Array.from({ length: 40 }, (_, index) => ({
+    id: String(index), x: 38 + (index % 10) * 18, y: 200 + Math.floor(index / 10) * 14,
+  }));
+  for (const [width, height] of [[320, 560], [360, 800], [667, 375]]) {
+    const handles = layoutLooseHandles(ends, width, height, [
+      { left: 0, top: 0, right: width, bottom: 96 },
+      { left: 12, top: height - 56, right: 164, bottom: height - 12 },
+      { left: width - 132, top: height - 74, right: width - 12, bottom: height - 12 },
+      { left: width - 110, top: height - 128, right: width - 12, bottom: height - 84 },
+    ]);
+    assert.equal(handles.size, ends.length, `missing handles in ${width}×${height}`);
+    const placed = [...handles.values()];
+    for (const [index, { x, y }] of placed.entries()) {
+      assert(x >= LOOSE_HANDLE_WIDTH / 2 && x <= width - LOOSE_HANDLE_WIDTH / 2);
+      assert(y >= LOOSE_HANDLE_HEIGHT / 2 && y <= height - LOOSE_HANDLE_HEIGHT / 2);
+      assert(placed.slice(0, index).every((other) => Math.abs(x - other.x) >= LOOSE_HANDLE_WIDTH
+        || Math.abs(y - other.y) >= LOOSE_HANDLE_HEIGHT));
+    }
+  }
+});
 
 test('uses the fresh pointer-up position without a physics frame', (t) => {
   const { game, cable, loose, goal, input, pointer, starts } = firstBoot(t);
