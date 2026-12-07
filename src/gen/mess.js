@@ -18,31 +18,33 @@ import { shuffle } from './rng.js';
  * @param {Map<string, import('../engine/port.js').Port>} portsById
  * @param {() => number} rnd
  * @param {{messiness: number}} tier
+ * @param {import('../config/levels.js').LevelSpec['intro']} [intro]
+ * @param {import('../config/levels.js').LevelSpec['scrambleCycle']} [scrambleCycle]
  */
-export function seedMessyState(cables, scene, portsById, rnd, tier) {
+export function seedMessyState(cables, scene, portsById, rnd, tier, intro, scrambleCycle) {
   // End 0 → its own portA: cables emerge from the equipment side.
   for (const c of cables) {
     seatInit(c, 0, portsById.get(c.portAId));
   }
 
-  // End 1: split each type group into wrong-seated (derangement) + dangling.
-  const byType = new Map();
-  for (const c of cables) {
-    if (!byType.has(c.type)) byType.set(c.type, []);
-    byType.get(c.type).push(c);
-  }
-  const dangleFraction = 0.25 + tier.messiness * 0.15;
-  for (const group of byType.values()) {
-    const order = shuffle(group.slice(), rnd);
-    let seatedCount = order.length - Math.floor(order.length * dangleFraction);
-    if (seatedCount === 1) seatedCount = 0; // rotation derangement needs n >= 2
-    const seatedList = order.slice(0, seatedCount);
-    const pool = seatedList.map((c) => portsById.get(c.portBId));
-    for (let i = 0; i < seatedList.length; i++) {
-      // rotation over a shuffled order has no fixed point for n >= 2
-      seatInit(seatedList[i], 1, pool[(i + 1) % pool.length]);
-    }
-    // the rest of `order` stays unplugged at end 1 (dangling)
+  if (intro === 'free-port') {
+    // One cable blocks the other, and its own target remains empty.
+    const [blocker, blocked] = cables.filter((cable) => cable.type === 'hdmi');
+    seatInit(blocker, 1, portsById.get(blocked.portBId));
+  } else if (scrambleCycle > 0) {
+    // Limit campaign boards to one closed cycle so adding ports or equipment
+    // does not silently multiply the number of required unplugs.
+    const types = [...new Set(cables.map((cable) => cable.type))];
+    const peers = types.map((type) => cables.filter((cable) => cable.type === type))
+      .find((group) => group.length >= scrambleCycle);
+    if (!peers) throw new Error(`No connector group for campaign cycle of ${scrambleCycle}`);
+    const cycle = peers.slice(0, scrambleCycle);
+    cycle.forEach((cable, i) => {
+      const next = cycle[(i + 1) % cycle.length];
+      seatInit(cable, 1, portsById.get(next.portBId));
+    });
+  } else if (intro !== 'match-labels' && scrambleCycle !== 0) {
+    rotateLooseEnds(cables, portsById, rnd, tier.messiness);
   }
 
   // Geometry: tangled routes for seated ends, sagging drops for loose ones.
@@ -58,6 +60,26 @@ export function seedMessyState(cables, scene, portsById, rnd, tier) {
       layDangling(cable, a, scene, rnd);
     }
     cable.state = deriveCableState(cable, portsById);
+  }
+}
+
+function rotateLooseEnds(cables, portsById, rnd, messiness) {
+  // End 1: split each type group into wrong-seated (derangement) + dangling.
+  const byType = new Map();
+  for (const c of cables) {
+    if (!byType.has(c.type)) byType.set(c.type, []);
+    byType.get(c.type).push(c);
+  }
+  const dangleFraction = 0.25 + messiness * 0.15;
+  for (const group of byType.values()) {
+    const order = shuffle(group.slice(), rnd);
+    const seatedCount = order.length - Math.floor(order.length * dangleFraction);
+    if (seatedCount < 2) continue; // a rotation needs at least two cables
+    const seatedList = order.slice(0, seatedCount);
+    const pool = seatedList.map((c) => portsById.get(c.portBId));
+    for (let i = 0; i < seatedList.length; i++) {
+      seatInit(seatedList[i], 1, pool[(i + 1) % pool.length]);
+    }
   }
 }
 

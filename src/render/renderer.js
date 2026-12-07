@@ -26,13 +26,19 @@ import { glowDot, MONO_FONT } from './lighting.js';
  *   mount: HTMLElement,
  *   game: any,
  *   camera: ReturnType<import('../engine/camera.js').createCamera>,
- *   getInput: () => {grabbed: {cable: any, end: 0|1}|null, hover: {cable: any, end: 0|1}|null, snapPort: any},
+ *   getInput: () => {grabbed: {cable: any, end: 0|1}|null, selected: {cable: any, end: 0|1}|null, hover: {cable: any, end: 0|1}|null, snapPort: any},
  *   getMono: () => boolean,
+ *   lesson?: 'connect'|'match-labels'|'free-port'|null,
+ *   courseGroup?: 'maker'|'rack'|'research',
  *   settings: {labels: boolean, tags: boolean},
  * }} opts
  */
-export function createRenderer({ mount, game, camera, getInput, getMono, settings }) {
+export function createRenderer({ mount, game, camera, getInput, getMono, lesson = null, courseGroup, settings }) {
   const level = game.level;
+  const readableTags = lesson === 'match-labels' || lesson === 'free-port';
+  const benchTags = readableTags || courseGroup === 'maker';
+  const showTag = readableTags || settings.tags;
+  const lessonPorts = readableTags ? level.cables.map((cable) => level.portsById.get(cable.portBId)) : [];
   invalidateDeviceSprites();
 
   /** @type {Record<string, {canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D}>} */
@@ -148,7 +154,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
       camera.applyTo(l.ctx);
       // color-mode assist markers live here: they only change with occupancy,
       // which always marks this layer dirty — no per-frame cost
-      if (!mono && zoom >= 0.35) {
+      if (!mono && lesson !== 'match-labels' && zoom >= 0.35) {
         for (const p of level.ports) {
           if (!p.correctCableId) continue;
           if (!portInView(p, view)) continue;
@@ -160,7 +166,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
       for (const c of level.cables) {
         if (!c.dormant) continue;
         if (!inView(c.bbox, view)) continue;
-        drawCable(l.ctx, c, { portsById, mono, zoom, showTag: settings.tags });
+        drawCable(l.ctx, c, { portsById, mono, zoom, showTag, readableTags: benchTags });
       }
       staticDirty = false;
     }
@@ -179,11 +185,20 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
       if (p.flashUntil > now) drawPortOverlay(ctx, p, 'flash', now);
     }
 
-    // hover/grab → outline the cable's remaining designated port(s)
-    const focus = input.grabbed || input.hover;
-    if (focus) {
-      for (const target of game.remainingTargets(focus.cable)) {
+    // First Boot keeps the destination visible before the player grabs a cable.
+    const markedCable = input.selected || input.hover;
+    const guidedCable = (input.grabbed || markedCable)?.cable || (lesson === 'connect' ? level.cables[0] : null);
+    if (readableTags && !game.won) {
+      for (const target of lessonPorts) {
+        if (target === input.snapPort || !portInView(target, view)) continue;
+        const blocked = target.occupiedBy && target.occupiedBy !== target.correctCableId;
+        drawSnapReadout(ctx, target, zoom, blocked ? '#ff858b' : '#e6a13c');
+      }
+    } else if (guidedCable && !game.won) {
+      for (const target of game.remainingTargets(guidedCable)) {
+        if (target === input.snapPort) continue;
         drawPortOverlay(ctx, target, 'hover', now);
+        if ((lesson === 'connect' || courseGroup) && !input.snapPort) drawSnapReadout(ctx, target, zoom);
       }
     }
     // snap candidate glow ring + zoomed label readout
@@ -199,28 +214,28 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
       if (c.dormant) continue;
       if (input.grabbed && c === input.grabbed.cable) { grabbedCable = c; continue; }
       if (many && c.bbox && !inView(c.bbox, view)) continue;
-      const hovered = input.hover && input.hover.cable === c;
+      const hovered = markedCable?.cable === c;
       drawCable(ctx, c, {
         portsById, mono, zoom,
-        showTag: settings.tags,
-        hoverEnd: hovered ? input.hover.end : null,
+        showTag, readableTags: benchTags || (!!courseGroup && hovered),
+        hoverEnd: hovered ? markedCable.end : null,
         highlight: !!hovered,
       });
     }
-    // a hovered DORMANT cable lives on the static layer — repaint it here
+    // A selected or hovered dormant cable lives on the static layer. Repaint it here
     // with the focus outline so tracing works at level start too
-    if (input.hover && input.hover.cable.dormant) {
-      drawCable(ctx, input.hover.cable, {
+    if (markedCable?.cable.dormant) {
+      drawCable(ctx, markedCable.cable, {
         portsById, mono, zoom,
-        showTag: settings.tags,
-        hoverEnd: input.hover.end,
+        showTag, readableTags: benchTags || !!courseGroup,
+        hoverEnd: markedCable.end,
         highlight: true,
       });
     }
     if (grabbedCable) {
       drawCable(ctx, grabbedCable, {
         portsById, mono, zoom,
-        showTag: settings.tags,
+        showTag, readableTags: benchTags || !!courseGroup,
         grabbed: true,
         highlight: true,
       });
@@ -267,7 +282,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
    * fights the connector tag (e.g. quantum top-flange ports exit upward
    * → the readout goes below).
    */
-  function drawSnapReadout(ctx, port, zoom) {
+  function drawSnapReadout(ctx, port, zoom, color = '#e6a13c') {
     if (!port.label) return;
     const size = 13 / zoom;
     const exitsUp = Math.sin(port.angle) < 0;
@@ -278,7 +293,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
     ctx.lineWidth = 3.5 / zoom;
     ctx.strokeStyle = 'rgba(11,13,16,0.9)';
     ctx.strokeText(port.label, port.x, y);
-    ctx.fillStyle = '#e6a13c';
+    ctx.fillStyle = color;
     ctx.fillText(port.label, port.x, y);
   }
 
@@ -309,26 +324,38 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
   }
 
   /**
-   * Render the entire world fit into a target context (share-card capture).
+   * Draw to an independent context, including after the play layers are removed.
    * @param {CanvasRenderingContext2D} ctx2
    * @param {number} W @param {number} H
+   * @param {{focused?: boolean, monochrome?: boolean}} [options]
    */
-  function renderFullTo(ctx2, W, H) {
-    const world = level.world;
-    const k = Math.min(W / world.w, H / world.h);
-    const ox = (W - world.w * k) / 2, oy = (H - world.h * k) / 2;
+  function renderFullTo(ctx2, W, H, { focused = false, monochrome = getMono() } = {}) {
+    const { world } = level;
+    const view = focused ? resultView(level, W / H) : { x: 0, y: 0, w: world.w, h: world.h };
+    const k = Math.min(W / view.w, H / view.h);
+    const ox = (W - view.w * k) / 2 - view.x * k;
+    const oy = (H - view.h * k) / 2 - view.y * k;
+    ctx2.save();
+    ctx2.setTransform(1, 0, 0, 1, 0, 0);
     ctx2.fillStyle = '#0b0d10';
     ctx2.fillRect(0, 0, W, H);
     ctx2.setTransform(k, 0, 0, k, ox, oy);
-    const fullView = { x: 0, y: 0, w: world.w, h: world.h };
-    drawRoom(ctx2, fullView, level);
-    drawDevices(ctx2, level.devices, fullView, { labels: settings.labels });
-    const mono = getMono();
+    drawRoom(ctx2, view, level);
+    drawDevices(ctx2, level.devices, view, { labels: settings.labels });
     for (const c of level.cables) {
-      drawCable(ctx2, c, { portsById: level.portsById, mono, zoom: k, showTag: false });
+      if (focused && c.dormant && !inView(c.bbox, view)) continue;
+      if (view.subjectIds) {
+        const { portAId, portBId } = c;
+        const linksSubject = view.subjectIds.has(level.portsById.get(portAId).deviceId)
+          || view.subjectIds.has(level.portsById.get(portBId).deviceId);
+        ctx2.globalAlpha = linksSubject ? 1 : 0.26;
+      }
+      drawCable(ctx2, c, { portsById: level.portsById, mono: monochrome, zoom: k, showTag: false });
     }
+    ctx2.globalAlpha = 1;
     ctx2.setTransform(1, 0, 0, 1, 0, 0);
     drawVignette(ctx2, W, H);
+    ctx2.restore();
   }
 
   function dispose() {
@@ -347,4 +374,56 @@ export function createRenderer({ mount, game, camera, getInput, getMono, setting
     setBrightness(v) { brightness = v; },
     get activeCanvas() { return layers.active.canvas; },
   };
+}
+
+const RESULT_SUBJECTS = ['quantum', 'microscope', 'rack_frame', 'pi_cluster', 'mac_mini'];
+
+function insideRack(part, rack) {
+  return part.x >= rack.x && part.x + part.w <= rack.x + rack.w
+    && part.y >= rack.y && part.y + part.h <= rack.y + rack.h;
+}
+
+/** Fit the connected devices, with a closer equipment view for wide stages. */
+function resultView({ world, devices, portsById, cables }, aspect) {
+  const linkedIds = new Set(cables.flatMap(({ portAId, portBId }) => [
+    portsById.get(portAId).deviceId,
+    portsById.get(portBId).deviceId,
+  ]));
+  const linked = devices.filter((device) => linkedIds.has(device.id));
+  const cabinets = devices.filter((device) => device.kind === 'rack_frame'
+    && linked.some((part) => insideRack(part, device)));
+  const subjects = [...linked, ...cabinets];
+  if (!subjects.length) return { x: 0, y: 0, w: world.w, h: world.h };
+
+  let left = Math.min(...subjects.map((d) => d.x));
+  let right = Math.max(...subjects.map((d) => d.x + d.w));
+  let top = Math.min(...subjects.map((d) => d.y));
+  let bottom = Math.max(...subjects.map((d) => d.y + d.h));
+  for (const { particles } of cables) {
+    for (const { x, y } of particles) {
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+
+  let subjectIds;
+  if (subjects.length > 2 && right - left > (bottom - top) * aspect * 1.35) {
+    const kind = RESULT_SUBJECTS.find((name) => subjects.some((device) => device.kind === name));
+    const subject = kind ? subjects.find((device) => device.kind === kind) : subjects[0];
+    ({ x: left, y: top } = subject);
+    right = left + subject.w;
+    bottom = top + subject.h;
+    subjectIds = new Set(subject.kind === 'rack_frame'
+      ? linked.filter((part) => insideRack(part, subject)).map((part) => part.id)
+      : [subject.id]);
+  }
+
+  const h = Math.max(bottom - top + 96, (right - left + 96) / aspect);
+  const w = h * aspect;
+  // Bias the framing slightly toward the cable curves below the device.
+  const x = Math.max(0, Math.min(world.w - w, (left + right - w) / 2));
+  const y = Math.max(0, Math.min(world.h - h, (top + bottom - h) / 2 + 12));
+  return { x: w <= world.w ? x : (world.w - w) / 2, y: h <= world.h ? y : (world.h - h) / 2, w, h, subjectIds };
 }

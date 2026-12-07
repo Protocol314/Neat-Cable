@@ -1,19 +1,18 @@
-/**
- * Scene capture (Technical Whitepaper §4.6): re-render the full tidy world
- * into an offscreen canvas — independent of the current pan/zoom — for the
- * result card.
- */
+/** Dimensions of the scene window inside the 1200 × 900 result card. */
+export const RESULT_SCENE_SIZE = Object.freeze({ w: 1084, h: 482 });
 
 /**
- * @param {{renderFullTo: (ctx: CanvasRenderingContext2D, w: number, h: number) => void}} renderer
+ * Re-render a result view independently of the last gameplay pan or zoom.
+ * @param {{renderFullTo: (ctx: CanvasRenderingContext2D, w: number, h: number, options: { focused: boolean, monochrome?: boolean }) => void}} renderer
  * @param {number} [w] @param {number} [h]
+ * @param {{monochrome?: boolean}} [options]
  * @returns {HTMLCanvasElement}
  */
-export function captureScene(renderer, w = 1040, h = 620) {
+export function captureScene(renderer, w = RESULT_SCENE_SIZE.w, h = RESULT_SCENE_SIZE.h, { monochrome } = {}) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  renderer.renderFullTo(c.getContext('2d'), w, h);
+  renderer.renderFullTo(c.getContext('2d'), w, h, { focused: true, monochrome });
   return c;
 }
 

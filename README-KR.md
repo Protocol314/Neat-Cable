@@ -4,12 +4,14 @@
 
 **▶ 플레이: [jtech-co.github.io/Neat-Cable](https://jtech-co.github.io/Neat-Cable/)**
 
-- **완전 정적 클라이언트 SPA** — 백엔드·계정·쿠키 없음. 진행도는 `localStorage`에 저장됩니다.
+- **정적 브라우저 게임** — 진행도와 설정은 브라우저의 `localStorage`에 저장됩니다.
 - **런타임 의존성 0** — 물리·렌더링·상태·오디오·공유 전부 표준 웹 API로 구현. 개발 의존성은 Vite 하나뿐입니다.
 - **외부 아트 에셋 0** — 장비·소켓·커넥터·케이블 전부 Canvas 2D 프로시저럴 렌더링(브러시드 메탈, 음각 소켓, 광택 PVC, LED 점멸)의 극한 스큐어모피즘.
-- **결정론적 콘텐츠 엔진** — 50개 스테이지 전체가 작은 `LevelSpec` 매니페스트(`seed + sceneTemplateId + cableCount`)에서 생성됩니다. 같은 시드는 언제나 같은 레벨을 만듭니다.
+- **결정론적 콘텐츠 엔진** — 각 `LevelSpec`에 시드·씬 템플릿·케이블 수를 지정합니다. 재시도하면 같은 배치가 생성됩니다.
 
 ## 게임플레이
+
+**Play**는 12스테이지 코스를 시작하고 다음 방문에서 아직 클리어하지 않은 스테이지로 이어갑니다. **Practice**는 타이머와 기록 없이 입문 3개를 연습합니다. **Levels**에서 코스와 50개 아카이브 스테이지를 선택할 수 있습니다. 입문 3개는 두 목록에 함께 표시되며, 서로 다른 스테이지는 총 59개입니다.
 
 모든 케이블은 **서로 다른 두 장비의 지정 포트 2개**를 연결하며, 양쪽 끝 모두 잡을 수 있습니다(방향 무관 — 어느 끝이든 어느 지정 포트에나 꽂힘). 두 모드는 토폴로지를 공유하지만 시작 상태가 완전히 다릅니다:
 
@@ -35,7 +37,7 @@
 
 선택 옵션인 **Monochrome(단색)** 팔레트는 모든 색 단서를 제거한 고난도 모드로, 베스트 타임이 별도 기록되고 결과 카드에 뱃지가 찍힙니다.
 
-### 티어
+### 아카이브 티어
 
 | 티어 | 케이블 수 | 씬 & 장비 |
 |---|---|---|
@@ -45,7 +47,7 @@
 | Insane | 31–40 | 주사전자현미경(SEM/TEM), 휴머노이드 로봇, 진공관 앰프, 고밀도 랙 |
 | **What The** | 41–100 | 전기자동차, 양자컴퓨터 크라이오스탯, 기상 슈퍼컴퓨터, 대규모 서버실 |
 
-티어당 10개, 총 50개 스테이지. What The의 케이블 수는 고정 램프를 따릅니다: 41/44/47/50 · 53/58 · 63/68 · **88** · **100**. 플레이는 직전 티어 6클리어로 잠금 해제되지만, **View 모드는 잠금을 무시**하므로 언제든 앞 티어를 정찰할 수 있습니다. 매니페스트의 모든 스테이지는 **seed·씬 템플릿·케이블 수가 전역적으로 유일**합니다.
+아카이브는 티어당 10개 스테이지를 제공합니다. What The에는 케이블이 41~100개 등장합니다. 한 티어에서 6개를 클리어하면 다음 티어를 플레이할 수 있으며, **View**에서는 모든 아카이브 티어를 둘러볼 수 있습니다.
 
 커넥터 현실성은 티어와 함께 확장됩니다: 영상/USB는 출력→입력(PC가 아두이노에 연결, 아두이노끼리는 불가), 전원은 항상 PDU→장비, 파이버/SFP는 Hard/Insane부터 등장합니다.
 
@@ -55,6 +57,7 @@
 |---|---|
 | 커넥터 드래그(케이블 양끝 어디든) | 해당 끝 잡기/라우팅 |
 | 호환 포트 근처에서 놓기 | 안착(스냅 + 자석 이징) |
+| 커넥터와 포트 순서대로 탭 / Choose connections 열기 | 포인터나 키보드로 포트를 선택해 연결 |
 | 빈 공간 드래그 / Space+드래그 / 우클릭 드래그 | 카메라 팬 |
 | 휠 / 핀치 | 줌(커서 기준) |
 | `R` | 레벨 리셋 |
@@ -64,12 +67,12 @@ Pointer Events 기반으로 터치 완전 지원(그랩 반경 확대, 1핑거 �
 
 ## 실행 방법
 
-Node 18 이상 필요.
+로컬 빌드에는 Node 22.12 이상을 사용합니다.
 
 ```bash
-npm install
+npm ci
 npm start          # 개발 서버 → http://localhost:5173  (동일: npm run dev)
-npm test           # 헤드리스 검증: 50레벨 × 2모드 + 게임플레이 통합 테스트
+npm test           # 59개 스테이지의 두 모드와 게임플레이·회귀 검증
 npm run build      # 프로덕션 빌드 → dist/
 npm run preview    # 프로덕션 빌드 로컬 서빙
 ```
@@ -78,17 +81,21 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 `vite build`가 완전 정적인 `dist/` 폴더를 생성합니다. `vite.config.js`에 `base: './'`가 설정되어 있어 **어떤 오리진·서브패스**에도 설정 변경 없이 배포할 수 있습니다:
 
-- **GitHub Pages(이 저장소)** — `.github/workflows/deploy.yml`이 `main` 푸시마다 빌드·테스트·배포합니다. 라이브: [jtech-co.github.io/Neat-Cable](https://jtech-co.github.io/Neat-Cable/).
+- **GitHub Pages(이 저장소)** — `.github/workflows/deploy.yml`이 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 수행합니다. Pages가 설정되어 있으면 검증을 통과한 `main` 빌드를 배포합니다. [운영 URL](https://jtech-co.github.io/Neat-Cable/)
 - **Netlify / Vercel / Cloudflare Pages** — 빌드 명령 `npm run build`, 출력 디렉터리 `dist`.
 - **임의의 정적 파일 서버** — `dist/`를 복사해서 서빙하면 끝.
 
-환경 변수·서버 코드·서드파티 요청이 전혀 없습니다(폰트는 시스템 스택으로 폴백: JetBrains Mono → ui-monospace, Inter → system-ui).
+게임은 같은 출처에서 리소스를 요청하고 시스템 폰트를 사용합니다. 배포판의 Content Security Policy는 같은 출처의 스크립트와 연결을 허용합니다. Vite 개발 서버는 핫 리로드에 필요한 WebSocket 연결을 별도로 허용합니다.
+
+### 진행도와 공유
+
+진행도, 최고기록, 설정은 현재 사이트의 브라우저 저장소에 보관됩니다. 이전 저장소의 호환 가능한 클리어·기록·설정을 가져올 때 원래 값은 보존합니다. **Settings → Reset**은 현재 버전의 진행도를 초기화하고 환경설정은 유지합니다. 게임은 계정, 광고 쿠키, 분석 스크립트를 사용하지 않습니다.
+
+결과 카드는 기기에서 생성합니다. **Save PNG**로 카드를 저장하거나 **Copy Result & Link**로 기록과 공개 플레이 링크를 복사할 수 있습니다. 지원 브라우저에서 **Share Image**를 누르면 시스템 공유창이 열리며, 여기서 선택한 앱으로 결과를 전달합니다.
 
 ### SEO / 메타
 
 번들에는 OG/트위터 카드, JSON-LD(`VideoGame`), 게임 자체 렌더러로 생성한 `og.jpg`(1200×630), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`가 포함되어 있고, 모두 표준 URL `https://jtech-co.github.io/Neat-Cable/` 기준으로 설정되어 있습니다. 커스텀 도메인으로 이전하면 `index.html`·`public/sitemap.xml`·`public/robots.txt`의 URL만 갱신하면 됩니다.
-
-**애널리틱스 & CSP.** GA4(`G-22R90BEVZT`)는 `public/init-ga.js`로 연결됩니다 — 외부 파일이라 인라인 스크립트가 없고, 프로덕션 호스트가 아니면 스스로 비활성화되어 localhost 실행이 속성을 오염시키지 않습니다. `<head>`에는 엄격한 `Content-Security-Policy` 메타(`script-src 'self' + googletagmanager`만 허용)가 포함되어 있으며, 다른 트래커를 추가할 때는 같은 커밋에서 CSP의 `script-src`/`connect-src`/`img-src`를 함께 확장해야 합니다. 개발 HMR용 `ws:`는 serve 전용 Vite 플러그인으로만 주입되고 빌드 결과물의 정책은 그대로입니다.
 
 ## 아키텍처
 
@@ -97,12 +104,12 @@ src/
 ├── config/          커넥터·팔레트·티어 파라미터·LevelSpec 매니페스트(유일한 하드코딩 콘텐츠)
 ├── engine/          고정 타임스텝 루프, 카메라(팬/줌/미니맵), 포인터 FSM + Seat State Machine,
 │   └── physics/     Verlet 적분, 거리/표면 제약, sleep/bake
-├── gen/             mulberry32 RNG, 씬 템플릿 50종, 결정론적 레벨 빌더, 얽힘/스테이징 초기화
+├── gen/             mulberry32 RNG, 씬 템플릿, 결정론적 레벨 빌더, 초기 케이블 배치
 ├── render/          레이어드 캔버스(scene/static/active), 프로시저럴 장비 스프라이트, 포트 소켓,
 │                    커넥터 하우징, 5레이어 스큐어모픽 케이블 스트로크 스택, 광원/질감 유틸
 ├── game/            세션 store(pub/sub), 레벨 런타임 글루, 승리 판정, 타이머, 모드 메타데이터
 ├── ui/              라우터(스크린별 코드 스플리팅), 메뉴/레벨선택/플레이/결과/설정, HUD, 결과 카드
-├── share/           전체 씬 캡처, Web Share → 클립보드 → 다운로드 폴백
+├── share/           장면 캡처, 시스템 공유, 텍스트 복사, PNG 다운로드
 ├── audio/           신시사이즈 SFX(Web Audio, 오디오 파일 없음)
 └── storage/         localStorage 진행도 + 설정
 ```
@@ -110,17 +117,18 @@ src/
 핵심 메커니즘:
 
 - **Verlet 케이블 물리** — 케이블은 파티클 체인(8–24개, 티어별 클램프). 중력 + 제약 8회 반복을 60Hz 고정 타임스텝으로 돌려 자연스러운 처짐·덜렁거림을 만듭니다. 케이블은 **고무줄이 아니라 전선**처럼 거동합니다: 세그먼트별 하드 신축 상한, 파티클 속도 제한, 놓는 순간의 에너지 감쇠로 잡아당겼다 놓아도 날아가지 않습니다. NaN/폭주 가드로 안정성 확보.
-- **Sleep/bake** — 정지한 케이블은 시뮬레이션에서 제외되고, 스무딩된 경로(Catmull-Rom → bezier `Path2D`)가 캐시된 정적 레이어에 베이킹됩니다. The F(케이블 220개)에서도 실제로 건드리는 케이블만 시뮬레이션되어 60fps를 유지합니다.
+- **Sleep/bake** — 정지한 케이블은 시뮬레이션에서 제외되고, 스무딩된 경로(Catmull-Rom → bezier `Path2D`)가 캐시된 정적 레이어에 베이킹됩니다.
 - **Seat State Machine** — 잡기 → 드래그(스냅 후보 하이라이트 + 자석 이징) → 놓기: 거부 / 정삽입 / 오삽입 후 빠짐을 명세 그대로 구현.
-- **결정론적 생성** — `levelGen(spec)`이 `spec.seed`로 mulberry32를 시드하고, 씬 템플릿을 조립한 뒤 장비 간 동일 타입 포트를 케이블로 페어링합니다(도달성 보장: `restLength ≥ dist × 1.35`). 이후 Cleaning은 자리 섞기(derangement), Plugging은 끝단 산개. 색상은 소스 위치 순으로 고대비 팔레트를 순환.
+- **결정론적 생성** — `levelGen(spec)`이 `spec.seed`로 mulberry32를 시드하고, 씬을 조립한 후 장비 간 같은 타입의 포트를 여유 길이가 있는 케이블로 연결합니다. Cleaning은 일부 끝을 꽂은 상태에서, Plugging은 양쪽 끝이 풀린 상태에서 시작합니다.
 - **레이어드 렌더링** — 룸+장비, 잠든 케이블은 캐시 캔버스로 카메라 변경/sleep·wake 시에만 재드로우. 매 프레임 active 레이어는 깨어 있는 케이블·오버레이·LED만 뷰 컬링과 함께 그립니다.
 
 ## 검증
 
-`npm test`는 브라우저 없이 두 개의 헤드리스 스위트를 실행합니다:
+`npm test`로 브라우저 없이 아래 항목을 검증할 수 있습니다.
 
-- `scripts/validate-levels.mjs` — 50레벨 × 2모드 전체에 대해 매니페스트 유일성, 템플릿 수용량(생성 케이블 수 = 매니페스트 수), 현실성 규칙(자기 장비 연결 금지, PDU↔장비 전원, src↔sink 영상/USB), 도달성, 모드 초기 상태 계약(Cleaning은 사전 해결 없음, Plugging은 완전 미연결), 결정론, 월드 경계를 검증.
+- `scripts/validate-levels.mjs` — 59개 스테이지의 두 모드에서 매니페스트, 연결·도달 조건, 초기 상태, 결정론과 월드 경계를 검증합니다.
 - `scripts/test-gameplay.mjs` — 런타임 엔드투엔드: 로드 시 pre-settle 휴면화, 공개 seat API를 통한 Cleaning 풀이(derangement 사이클·정착 끝 재그랩 포함), 양끝을 모두 꽂는 Plugging 풀이, 방향 무관 안착, 오삽입 → 빠짐 이젝션, 승리 후 sleep/bake.
+- `scripts/test-input.mjs`, `scripts/test-intro.mjs`, `scripts/test-storage.mjs`, `scripts/test-share.mjs` — 입력 처리, 코스 진행, 레거시 데이터 이관·두 탭 기록 저장, 공유와 다운로드를 검증합니다.
 
 ## 라이선스
 

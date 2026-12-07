@@ -1,8 +1,8 @@
-import { TIER_PARAMS } from '../config/tiers.js';
 import { MODES } from '../game/modes.js';
 import { formatMs } from '../game/timer.js';
 import { roundRectPath, panelGrad, MONO_FONT } from '../render/lighting.js';
 import { screwHead, brushedStripes } from '../render/textures.js';
+import { RESULT_SCENE_SIZE } from '../share/capture.js';
 
 /**
  * Result card composition (Technical Whitepaper §4.6): a 1200×900 PNG with a
@@ -12,21 +12,22 @@ import { screwHead, brushedStripes } from '../render/textures.js';
 
 const CARD_W = 1200;
 const CARD_H = 900;
-const INNER = { x: 80, y: 84, w: 1040, h: 620 };
+const INNER = { x: 58, y: 140, ...RESULT_SCENE_SIZE };
 
 /**
  * @param {{
  *   playCanvas: HTMLCanvasElement,
  *   spec: import('../config/levels.js').LevelSpec,
- *   mode: 'cleaning'|'plugging',
+ *   stageLabel: string,
+ *   mode: 'cleaning'|'plugging'|'practice',
  *   monochrome: boolean,
- *   timeMs: number|null, null = untimed run (Plugging)
+ *   timeMs: number|null, null = untimed run
  *   best: number|null,
  *   isRecord: boolean,
  * }} data
  * @returns {Promise<HTMLCanvasElement>}
  */
-export async function buildResultCard({ playCanvas, spec, mode, monochrome, timeMs, best, isRecord }) {
+export async function buildResultCard({ playCanvas, spec, mode, stageLabel, monochrome, timeMs, best, isRecord }) {
   const c = document.createElement('canvas');
   c.width = CARD_W;
   c.height = CARD_H;
@@ -52,8 +53,7 @@ export async function buildResultCard({ playCanvas, spec, mode, monochrome, time
   roundRectPath(g, INNER.x - 5, INNER.y - 5, INNER.w + 10, INNER.h + 10, 9);
   g.stroke();
 
-  drawMeta(g, { spec, mode, timeMs, best, isRecord });
-  if (monochrome) drawBadge(g, 'MONOCHROME MODE');
+  drawMeta(g, { spec, mode, stageLabel, monochrome, timeMs, best, isRecord });
 
   return c;
 }
@@ -74,68 +74,66 @@ function drawFrame(g) {
   screwHead(g, CARD_W - 34, CARD_H - 34, 9, 0.1);
 }
 
-function drawMeta(g, { spec, mode, timeMs, best, isRecord }) {
-  const tierLabel = TIER_PARAMS[spec.tier].label.toUpperCase();
-  const y0 = 742;
-
-  // headline
+function drawMeta(g, { spec, mode, stageLabel, monochrome, timeMs, best, isRecord }) {
+  // The stage reads at social-preview size before the scene is opened.
+  const left = 86, right = CARD_W - left;
   g.fillStyle = '#e6a13c';
-  g.font = `800 74px ${MONO_FONT}`;
+  g.font = '800 72px ' + MONO_FONT;
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
-  g.fillText('NEAT!', 84, y0 + 46);
-
-  // level line
-  g.fillStyle = 'rgba(231,235,240,0.85)';
-  g.font = `700 25px ${MONO_FONT}`;
-  g.fillText(spec.title, 84, y0 + 92);
-  g.fillStyle = 'rgba(139,148,163,0.95)';
-  g.font = `500 17px ${MONO_FONT}`;
-  g.fillText(`${tierLabel} ${String(spec.index).padStart(2, '0')} · ${MODES[mode].label.toUpperCase()} · ${spec.cableCount} CABLES`, 84, y0 + 122);
-
-  // time block (right-aligned) — untimed runs show a completion stamp instead
+  g.fillText('NEAT!', left, 102);
   g.textAlign = 'right';
+  g.fillStyle = '#f0f2f5';
+  g.font = '700 30px ' + MONO_FONT;
+  const cableCount = spec.cableCount + (spec.cableCount === 1 ? ' CABLE' : ' CABLES');
+  g.fillText(stageLabel + ' · ' + cableCount, right, 93, 684);
+
+  const plateY = 648, plateH = 200;
+  g.fillStyle = panelGrad(g, INNER.x, plateY, INNER.w, plateH, '#151b23', '#202933', '#10151b');
+  roundRectPath(g, INNER.x, plateY, INNER.w, plateH, 10);
+  g.fill();
+  g.strokeStyle = '#555d69';
+  g.lineWidth = 2;
+  g.stroke();
+  g.strokeStyle = '#343e4a';
+  g.beginPath();
+  g.moveTo(622, plateY + 28);
+  g.lineTo(622, plateY + plateH - 28);
+  g.stroke();
+
+  g.textAlign = 'left';
+  g.fillStyle = '#f0f2f5';
+  g.font = '800 48px ' + MONO_FONT;
+  g.fillText(spec.title, left, 748, 510);
+  g.fillStyle = '#b7c0cd';
+  g.font = '700 32px ' + MONO_FONT;
+  g.fillText(MODES[mode].label.toUpperCase() + (monochrome ? ' · MONOCHROME' : ''), left, 796, 510);
+
+  const timeWidth = right - 650;
+  g.textAlign = 'right';
+  g.font = '700 32px ' + MONO_FONT;
   if (timeMs != null) {
-    g.fillStyle = 'rgba(139,148,163,0.9)';
-    g.font = `500 16px ${MONO_FONT}`;
-    g.fillText('TIME', CARD_W - 84, y0 + 4);
-    g.fillStyle = '#e7ebf0';
-    g.font = `800 58px ${MONO_FONT}`;
-    g.fillText(formatMs(timeMs), CARD_W - 84, y0 + 60);
-    if (best != null) {
-      g.fillStyle = isRecord ? '#3ecf8e' : 'rgba(139,148,163,0.9)';
-      g.font = `600 20px ${MONO_FONT}`;
-      g.fillText(isRecord ? 'New Record!' : `Best ${formatMs(best)}`, CARD_W - 84, y0 + 96);
+    const hasBestLine = best != null && !isRecord;
+    g.fillStyle = isRecord ? '#78e2aa' : '#b7c0cd';
+    g.fillText(isRecord ? 'NEW BEST' : 'CLEAR TIME', right, hasBestLine ? 690 : 705);
+    g.fillStyle = '#f0f2f5';
+    g.font = '800 102px ' + MONO_FONT;
+    g.fillText(formatMs(timeMs), right, hasBestLine ? 783 : 800, timeWidth);
+    if (hasBestLine) {
+      g.fillStyle = '#b7c0cd';
+      g.font = '700 32px ' + MONO_FONT;
+      g.fillText('BEST ' + formatMs(best), right, 824, timeWidth);
     }
   } else {
-    g.fillStyle = 'rgba(139,148,163,0.9)';
-    g.font = `500 16px ${MONO_FONT}`;
-    g.fillText('UNTIMED', CARD_W - 84, y0 + 4);
-    g.fillStyle = '#3ecf8e';
-    g.font = `800 44px ${MONO_FONT}`;
-    g.fillText('ALL LINKED', CARD_W - 84, y0 + 56);
+    g.fillStyle = '#b7c0cd';
+    g.fillText('UNTIMED RUN', right, 705);
+    g.fillStyle = '#78e2aa';
+    g.font = '800 66px ' + MONO_FONT;
+    g.fillText(mode === 'practice' ? 'COMPLETE' : 'ALL LINKED', right, 791, timeWidth);
   }
 
-  // wordmark
-  g.textAlign = 'right';
-  g.fillStyle = 'rgba(231,235,240,0.4)';
-  g.font = `700 15px ${MONO_FONT}`;
-  g.fillText('N E A T - C A B L E', CARD_W - 84, y0 + 126);
-}
-
-function drawBadge(g, text) {
-  g.font = `700 16px ${MONO_FONT}`;
-  const w = g.measureText(text).width + 36;
-  const x = 84, y = 108;
-  roundRectPath(g, x, y, w, 36, 8);
-  g.fillStyle = 'rgba(13,15,18,0.85)';
-  g.fill();
-  g.strokeStyle = '#e7ebf0';
-  g.lineWidth = 1.6;
-  g.stroke();
-  g.fillStyle = '#e7ebf0';
+  g.fillStyle = '#b7c0cd';
+  g.font = '700 30px ' + MONO_FONT;
   g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, x + w / 2, y + 19);
-  g.textBaseline = 'alphabetic';
+  g.fillText('NEAT-CABLE', CARD_W / 2, 882);
 }

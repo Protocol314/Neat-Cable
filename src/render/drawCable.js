@@ -106,6 +106,7 @@ function pendingTag(cable, portsById) {
  *   mono: boolean,
  *   zoom: number,
  *   showTag?: boolean,
+ *   readableTags?: boolean,
  *   grabbed?: boolean,
  *   hoverEnd?: 0|1|null,
  *   highlight?: boolean,
@@ -134,7 +135,11 @@ export function drawCable(ctx, cable, opts) {
       angle = Math.atan2(prev.y - tip.y, prev.x - tip.x);
       if (!Number.isFinite(angle)) angle = Math.PI / 2;
     }
-    const showTag = opts.showTag && !seated && (isGrabbedEnd || opts.zoom >= 0.45);
+    // A tap selects a wrong plug without unplugging it. Show its destination
+    // while selected so the blocking-port lesson can also be solved by tapping.
+    const showWrongTag = opts.readableTags && seated && !locked && opts.hoverEnd === end;
+    const showTag = opts.showTag && (showWrongTag
+      || (!seated && (opts.readableTags || isGrabbedEnd || opts.zoom >= 0.45)));
     drawConnector(ctx, {
       type: cable.type,
       x, y, angle,
@@ -143,6 +148,7 @@ export function drawCable(ctx, cable, opts) {
       lifted: isGrabbedEnd,
       hover: opts.hoverEnd === end,
       tag: showTag ? pendingTag(cable, opts.portsById) : null,
+      readableTag: opts.readableTags,
       zoom: opts.zoom,
     });
   }

@@ -43,6 +43,12 @@ const UNITS = {
   nasr:       { kind: 'nas', u: 2, ports: { power: 1, rj45: 2, usb_c: 2, hdmi: 1 }, label: 'RACK NAS' },
   pdu8:       { kind: 'pdu', u: 1, ports: { power: 8 }, label: 'PDU 8-WAY' },
   pdu12:      { kind: 'pdu', u: 1, ports: { power: 12 }, label: 'PDU 12-WAY' },
+  courseSwitch: { kind: 'switch', u: 1, ports: { rj45: 6, power: 1 }, label: 'ACCESS SWITCH', portLayout: { rows: 1, minColumnWidth: 46 } },
+  courseFiberSwitch: { kind: 'switch', u: 2, ports: { rj45: 6, fiber_lc: 6, power: 1 }, label: 'OPTICAL SWITCH', portLayout: { rows: 2, rowSpacing: 44, minColumnWidth: 44 } },
+  coursePatch: { kind: 'patch_panel', u: 1, ports: { rj45: 6 }, label: 'PATCH PANEL', portLayout: { rows: 1, x0: 72, minColumnWidth: 52 } },
+  courseServer: { kind: 'server_1u', u: 1, ports: { power: 1, rj45: 2, usb_a: 2, displayport: 1 }, label: '1U SERVER REAR' },
+  courseNode: { kind: 'server_2u', u: 2, ports: { power: 2, rj45: 4, fiber_lc: 2, usb_a: 2 }, label: '2U SERVER REAR', portLayout: { rows: 2, x0: 208, rowSpacing: 35, minColumnWidth: 37 } },
+  coursePdu: { kind: 'pdu', u: 1, ports: { power: 6 }, label: 'PDU 6-WAY', portLayout: { rows: 1, x0: 56, minColumnWidth: 52 } },
 };
 
 /**
@@ -53,6 +59,12 @@ const GADGETS = {
   // control gear (bench)
   miniPc:     { kind: 'mac_mini', w: 240, h: 84, ports: { power: 1, usb_c: 4, usb_a: 2, hdmi: 2, displayport: 2 }, label: 'MINI PC', bench: true },
   consoleLcd: { kind: 'display', w: 330, h: 230, ports: { power: 1, hdmi: 2, displayport: 1, usb_c: 1 }, label: 'CONSOLE LCD', bench: true },
+  courseConsole: { kind: 'display', w: 300, h: 218, ports: { power: 1, displayport: 2, usb_c: 1 }, label: 'OPERATOR CONSOLE' },
+  coursePc:   { kind: 'mac_mini', w: 250, h: 90, ports: { power: 1, rj45: 1, usb_c: 2 }, label: 'MINI PC', portLayout: { rows: 1, x0: 14, x1: 236, y: 72, minColumnWidth: 54 } },
+  courseSbc:  { kind: 'pi_cluster', w: 225, h: 215, ports: { power: 1, rj45: 3, usb_c: 1 }, label: 'SBC STACK', portLayout: { rows: 1, x0: 10, y: 183, minColumnWidth: 44 } },
+  coursePower: { kind: 'pdu', w: 270, h: 44, ports: { power: 5 }, label: 'BENCH POWER', portLayout: { rows: 1, x0: 14, minColumnWidth: 43 } },
+  courseSem:  { kind: 'microscope', w: 340, h: 420, ports: { power: 2, rj45: 2, usb_a: 2, displayport: 1 }, label: 'ELECTRON MICROSCOPE', portLayout: { x0: 153, y: 378, rowSpacing: 34, minColumnWidth: 41 } },
+  courseCryo: { kind: 'quantum', w: 325, h: 470, ports: { power: 2, rj45: 2, fiber_lc: 4, sfp_dac: 2 }, label: 'QUANTUM CRYOSTAT', portLayout: { x0: 40, x1: 285, y: 52, angle: -Math.PI / 2, rowSpacing: 33, minColumnWidth: 42 } },
   // middle — small devices
   arduino:    { kind: 'arduino', w: 100, h: 66, ports: { usb_a: 1, rj45: 1 }, label: 'MCU BOARD', bench: true },
   linebot:    { kind: 'linebot', w: 150, h: 92, ports: { power: 1, usb_c: 1 }, label: 'LINE TRACER', bench: true },
@@ -117,10 +129,19 @@ const WALL_RACKS = {
 // ---------------------------------------------------------------------------
 /** @type {Record<string, Object>} */
 export const TEMPLATES = {
+  'course-bench-power': { tier: 'middle', family: 'lab', compact: true, benchPower: true, line: [{ bench: ['coursePc', 'courseSbc'] }] },
+  'course-board-links': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['courseSbc', 'courseSbc'] }] },
+  'course-swap-pair': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['coursePc', 'courseSbc'] }] },
+  'course-maker-handoff': { tier: 'middle', family: 'lab', compact: true, benchPower: true, wall: ['courseSwitch'], line: [{ bench: ['coursePc', 'courseSbc', 'courseSbc'] }] },
+  'course-rack-service': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'coursePdu'] }] },
+  'course-patch-power': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'courseServer', 'coursePdu'] }] },
+  'course-rack-uplink': { tier: 'hard', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'coursePatch', 'courseServer', 'courseNode', 'coursePdu'] }, { bench: ['courseSbc'] }] },
+  'course-beam-alignment': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseSwitch', 'courseServer', 'coursePdu'] }, 'courseSem', { bench: ['courseConsole'] }] },
+  'course-cryostat-control': { tier: 'insane', family: 'lab', compact: true, line: [{ rack: ['courseFiberSwitch', 'coursePatch', 'courseNode', 'coursePdu'] }, 'courseCryo', { bench: ['coursePc'] }] },
   // ---- easy — desk scenes --------------------------------------------------
   'desk-solo':           { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 4 },
-  'desk-basic':          { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 6 },
-  'desk-single-display': { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 1, strip: 6 },
+  'desk-basic':          { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 4, introPorts: { hdmi: 2 } },
+  'desk-single-display': { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 0, strip: 4, introPorts: { hdmi: 2, displayport: 1 } },
   'desk-office':         { tier: 'easy', family: 'desk', macs: 1, displays: 2, nas: 0, strip: 6 },
   'desk-dual-display':   { tier: 'easy', family: 'desk', macs: 1, displays: 2, nas: 1, strip: 6 },
   'desk-nas':            { tier: 'easy', family: 'desk', macs: 1, displays: 1, nas: 2, strip: 8 },
@@ -336,14 +357,14 @@ function nextDevice(scene, kind, x, y, w, h, rnd, label = '') {
  * (default PI/2 = downward; -PI/2 for top-mounted flanges).
  * @param {import('../engine/device.js').Device} d
  * @param {Array<{type: string, count: number}>} groups
- * @param {{rows?: number, x0?: number, x1?: number, y?: number, angle?: number}} [opts]
+ * @param {{rows?: number, x0?: number, x1?: number, y?: number, angle?: number, minColumnWidth?: number, rowSpacing?: number}} [opts]
  */
-function packPorts(d, groups, { rows = 2, x0 = 96, x1 = d.w - 16, y, angle } = {}) {
+function packPorts(d, groups, { rows = 2, x0 = 96, x1 = d.w - 16, y, angle, minColumnWidth = 26, rowSpacing = 24 } = {}) {
   const metas = [];
   let needed = 0;
   for (const g of groups) {
     if (!g.count) continue;
-    const cw = Math.max(CONNECTORS[g.type].port.w + 13, 26);
+    const cw = Math.max(CONNECTORS[g.type].port.w + 13, minColumnWidth);
     const cols = Math.ceil(g.count / rows);
     metas.push({ ...g, cols, cw });
     needed += cols * cw + 16;
@@ -352,7 +373,7 @@ function packPorts(d, groups, { rows = 2, x0 = 96, x1 = d.w - 16, y, angle } = {
   needed -= 16;
   const avail = Math.max(40, x1 - x0);
   const s = needed > avail ? avail / needed : 1;
-  const rowGap = Math.min(24, (d.h - 14) / rows);
+  const rowGap = Math.min(rowSpacing, (d.h - 14) / rows);
   const cy = y ?? d.h / 2;
   let cx = x0 + Math.max(0, (avail - needed * s) / 2);
   for (const m of metas) {
@@ -372,15 +393,16 @@ function groupsOf(spec) {
 }
 
 /** Kind-aware port layout for one device. */
-function layoutPorts(d, portSpec) {
+function layoutPorts(d, portSpec, minColumnWidth, portLayout) {
   const groups = groupsOf(portSpec);
-  switch (d.kind) {
+  if (portLayout) packPorts(d, groups, portLayout);
+  else switch (d.kind) {
     case 'mac_mini':
-      packPorts(d, groups, { rows: 1, x0: 12, x1: d.w - 12, y: d.h - 18 });
+      packPorts(d, groups, { rows: 1, x0: 12, x1: d.w - 12, y: d.h - 18, minColumnWidth });
       addLed(d, 14, 14, '#e6a13c', 'solid');
       break;
     case 'display':
-      packPorts(d, groups, { rows: 1, x0: 30, x1: d.w - 30, y: d.h - 62 });
+      packPorts(d, groups, { rows: 1, x0: 30, x1: d.w - 30, y: d.h - 62, minColumnWidth });
       addLed(d, d.w - 20, d.h - 62, '#3ecf8e', 'solid');
       break;
     case 'nas':
@@ -503,7 +525,7 @@ function stackRack(scene, rnd, x, topY, unitW, unitKeys, label) {
   for (const spec of specs) {
     const h = spec.u * U;
     const d = nextDevice(scene, spec.kind, x + 38, y, unitW, h, rnd, spec.label);
-    layoutPorts(d, spec.ports);
+    layoutPorts(d, spec.ports, undefined, spec.portLayout);
     y += h + 8;
   }
   return frame;
@@ -534,7 +556,7 @@ function buildDesk(t, rnd, scene) {
   for (const kind of items) {
     const [dw, dh] = DESK_SIZES[kind];
     const d = nextDevice(scene, kind, x, deskY - dh, dw, dh, rnd, DESK_LABELS[kind]);
-    layoutPorts(d, DESK_PORTS[kind]);
+    layoutPorts(d, t.introPorts ?? DESK_PORTS[kind], t.introPorts ? 82 : undefined);
     x += dw + 60 + Math.floor(rnd() * 16);
   }
 
@@ -557,8 +579,11 @@ const WALL_Y = 170;
  * wall-mounted row of network gear.
  */
 function buildLab(t, rnd, scene) {
-  const unitW = 520;
+  const unitW = t.compact ? 424 : 520;
   const frameW = unitW + 76;
+  const gap = t.compact ? 42 : LAB_GAP;
+  const benchH = t.compact ? 234 : BENCH_H;
+  const benchGap = t.compact ? 22 : 46;
 
   // resolve elements
   const elems = (t.line || []).map((e) => {
@@ -571,12 +596,12 @@ function buildLab(t, rnd, scene) {
       return { type: 'rack', units: e.rack, w: frameW, h: rackHeight(specs) };
     }
     const items = e.bench.map((k) => GADGETS[k]);
-    const w = items.reduce((s, g) => s + g.w, 0) + (items.length - 1) * 46 + 64;
-    const h = BENCH_H + Math.max(...items.map((g) => g.h));
+    const w = items.reduce((s, g) => s + g.w, 0) + (items.length - 1) * benchGap + 64;
+    const h = benchH + Math.max(...items.map((g) => g.h));
     return { type: 'bench', items: e.bench, w, h };
   });
 
-  const lineW = elems.reduce((s, e) => s + e.w, 0) + (elems.length - 1) * LAB_GAP;
+  const lineW = elems.reduce((s, e) => s + e.w, 0) + (elems.length - 1) * gap;
   const wall = t.wall || [];
   const wallW = wall.length ? wall.length * (WALL_UNIT_W + 40) - 40 : 0;
   const w = Math.max(lineW, wallW) + 680;
@@ -594,11 +619,12 @@ function buildLab(t, rnd, scene) {
   // wall-mounted gear row, centered
   if (wall.length) {
     let wx = (w - wallW) / 2;
+    const wallY = t.compact ? floorY - maxElemH - 100 : WALL_Y;
     for (const key of wall) {
       const spec = UNITS[key];
       const wh = spec.u * U;
-      const d = nextDevice(scene, spec.kind, wx, WALL_Y, WALL_UNIT_W, wh, rnd, spec.label);
-      layoutPorts(d, spec.ports);
+      const d = nextDevice(scene, spec.kind, wx, wallY, WALL_UNIT_W, wh, rnd, spec.label);
+      layoutPorts(d, spec.ports, undefined, spec.portLayout);
       wx += WALL_UNIT_W + 40;
     }
   }
@@ -613,21 +639,26 @@ function buildLab(t, rnd, scene) {
     } else if (e.type === 'floor') {
       const g = GADGETS[e.key];
       const d = nextDevice(scene, g.kind, x, floorY - g.h, g.w, g.h, rnd, g.label);
-      layoutPorts(d, g.ports);
+      layoutPorts(d, g.ports, undefined, g.portLayout);
     } else {
       // bench: table decor + surface + gadgets on top
-      const benchY = floorY - BENCH_H;
-      scene.decor.push({ kind: 'desk', x, y: benchY, w: e.w, legH: BENCH_H });
+      const benchY = floorY - benchH;
+      scene.decor.push({ kind: 'desk', x, y: benchY, w: e.w, legH: benchH });
       scene.surfaces.push({ x1: x, x2: x + e.w, y: benchY });
       let ix = x + 32;
       for (const key of e.items) {
         const g = GADGETS[key];
         const d = nextDevice(scene, g.kind, ix, benchY - g.h, g.w, g.h, rnd, g.label);
-        layoutPorts(d, g.ports);
-        ix += g.w + 46;
+        layoutPorts(d, g.ports, undefined, g.portLayout);
+        ix += g.w + benchGap;
       }
     }
-    x += e.w + LAB_GAP;
+    x += e.w + gap;
+  }
+  if (t.benchPower) {
+    const g = GADGETS.coursePower;
+    const strip = nextDevice(scene, g.kind, (w - g.w) / 2, floorY - g.h, g.w, g.h, rnd, g.label);
+    layoutPorts(strip, g.ports, undefined, g.portLayout);
   }
 }
 

@@ -1,23 +1,23 @@
 /**
- * Count-up timer — starts on the first grab, no limit
+ * Count-up timer with an optional start from the beginning of a committed gesture.
  * (Technical Whitepaper §4.2 step 4).
  */
 
 export function createTimer() {
   let base = 0;
-  let since = 0;
+  let since = null;
   return {
-    start() { if (!since) since = performance.now(); },
+    start(startedAt = performance.now()) { if (since === null) since = startedAt; },
     stop() {
-      if (since) {
+      if (since !== null) {
         base += performance.now() - since;
-        since = 0;
+        since = null;
       }
     },
-    reset() { base = 0; since = 0; },
-    get running() { return since !== 0; },
+    reset() { base = 0; since = null; },
+    get running() { return since !== null; },
     /** @returns {number} elapsed ms */
-    elapsed() { return base + (since ? performance.now() - since : 0); },
+    elapsed() { return base + (since === null ? 0 : performance.now() - since); },
   };
 }
 

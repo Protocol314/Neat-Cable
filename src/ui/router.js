@@ -62,6 +62,6 @@ async function onState(state) {
     currentDispose = null;
   }
   document.title = TITLES[route.name] || TITLES.menu;
-  root.innerHTML = '';
+  root.replaceChildren();
   currentDispose = mod.mount(root, route.params) || null;
 }

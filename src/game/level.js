@@ -230,6 +230,13 @@ export function loadLevel(spec, mode, monochrome) {
   }
 
   function grabCable(cable, end, wx, wy) {
+    const original = {
+      seatedPortId: cable.ends[end].seatedPortId,
+      wrongAt: cable.ends[end].wrongAt,
+      dormant: cable.dormant,
+      sleepFrames: cable.sleepFrames,
+      particles: cable.particles.map((p) => ({ ...p })),
+    };
     if (wakeCable(cable)) notifyStatic();
     unseatEnd(cable, end);
     cable.grabbedEnd = end;
@@ -237,6 +244,34 @@ export function loadLevel(spec, mode, monochrome) {
     refreshState(cable);
     gl.dragTarget = { cable, end, x: wx, y: wy };
     notifyProgress();
+    return original;
+  }
+
+  /** Restore a canceled grab without passing through the seat/win rules. */
+  function restoreGrab(cable, end, original) {
+    const port = portsById.get(original.seatedPortId);
+    const canRestoreSeat = !!port && !port.occupiedBy;
+    if (canRestoreSeat) {
+      seat(cable, end, port);
+      cable.ends[end].wrongAt = original.wrongAt;
+    } else {
+      cable.grabbedEnd = null;
+      gl.dragTarget = null;
+    }
+    for (const [index, particle] of cable.particles.entries()) {
+      Object.assign(particle, original.particles[index]);
+    }
+    if (port && !canRestoreSeat) endParticle(cable, end).pinned = false;
+    refreshState(cable);
+    if (original.dormant) {
+      forceDormant(cable, bake);
+      notifyStatic();
+    } else {
+      cable.sleepFrames = original.sleepFrames;
+      computeBBox(cable);
+    }
+    notifyProgress();
+    return canRestoreSeat ? port : null;
   }
 
   function setDragTarget(cable, end, x, y) {
@@ -248,6 +283,7 @@ export function loadLevel(spec, mode, monochrome) {
 
   /** Physical seat of one end; correctness handling stays in input.js. */
   function seat(cable, end, port) {
+    if (wakeCable(cable)) notifyStatic();
     unseatEnd(cable, end);
     const rec = cable.ends[end];
     rec.seatedPortId = port.id;
@@ -293,12 +329,16 @@ export function loadLevel(spec, mode, monochrome) {
    * Drop with no seat. If bounceFrom is a port (type-mismatch bounce), the
    * end gets a small push away from the socket.
    */
-  function dropFree(cable, end, bounceFrom = null) {
+  function dropFree(cable, end, bounceFrom = null, position = null) {
     unseatEnd(cable, end);
     if (cable.grabbedEnd === end) cable.grabbedEnd = null;
     gl.dragTarget = null;
     const p = endParticle(cable, end);
     p.pinned = false;
+    if (position) {
+      p.x = p.px = position.x;
+      p.y = p.py = position.y;
+    }
     dampVelocities(cable);
     if (bounceFrom) {
       const dx = p.x - bounceFrom.x, dy = p.y - bounceFrom.y;
@@ -312,6 +352,7 @@ export function loadLevel(spec, mode, monochrome) {
 
   /** Wrong-seat ejection: pushed out along the socket facing + gravity. */
   function popOut(cable, end, port) {
+    if (wakeCable(cable)) notifyStatic();
     unseatEnd(cable, end);
     if (cable.grabbedEnd === end) cable.grabbedEnd = null;
     const p = endParticle(cable, end);
@@ -347,6 +388,7 @@ export function loadLevel(spec, mode, monochrome) {
     findSnapPort,
     remainingTargets,
     grabCable,
+    restoreGrab,
     setDragTarget,
     seat,
     markWrong,

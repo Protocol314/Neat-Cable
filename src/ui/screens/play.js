@@ -1,6 +1,6 @@
 import { navigate } from '../router.js';
 import { session } from '../../game/store.js';
-import { getLevel } from '../../config/levels.js';
+import { COURSE_LEVELS, getLevel } from '../../config/levels.js';
 import { TIER_PARAMS } from '../../config/tiers.js';
 import { loadLevel } from '../../game/level.js';
 import { createTimer, formatMs } from '../../game/timer.js';
@@ -9,24 +9,25 @@ import { createLoop } from '../../engine/loop.js';
 import { attachInput } from '../../engine/input.js';
 import { createRenderer } from '../../render/renderer.js';
 import { createHUD } from '../hud.js';
+import { createConnectionPicker } from '../connectionPicker.js';
 import { buildResultCard } from '../shareCard.js';
-import { captureScene, canvasToBlob } from '../../share/capture.js';
-import { getSettings, getBest, saveBest, markCleared } from '../../storage/progress.js';
+import { captureScene } from '../../share/capture.js';
+import { getSettings, getBest, saveBest, markCleared, isProgressPersistent } from '../../storage/progress.js';
 import { MODES } from '../../game/modes.js';
 import { sfx } from '../../audio/sfx.js';
 
 /**
  * Play screen: canvas host + HUD + minimap. Wires level runtime, camera,
  * renderer, input FSM and the fixed-timestep loop; handles the win flow
- * (freeze → brighten → capture → result). Reset = full remount via router.
+ * (freeze → brighten → result). The result screen requests the capture.
  */
 
-const EMPTY_INPUT = { grabbed: null, snapPort: null, hover: null };
+const EMPTY_INPUT = { grabbed: null, selected: null, snapPort: null, hover: null };
 const MM_W = 200;
 
 /**
  * @param {HTMLElement} root
- * @param {{levelId: string, mode?: string}} params
+ * @param {{levelId: string, mode?: string, course?: boolean, catalog?: string}} params
  * @returns {() => void} dispose
  */
 export function mount(root, params) {
@@ -35,14 +36,22 @@ export function mount(root, params) {
     navigate('menu');
     return () => {};
   }
-  const isView = params.mode === 'view'; // spectator: camera only, no interaction
-  const layout = params.mode === 'plugging' ? 'plugging' : 'cleaning'; // View shows the Cleaning tangle
-  const mode = isView ? 'view' : layout;
-  const timed = !isView && MODES[layout].timed;
+  const mode = Object.prototype.hasOwnProperty.call(MODES, params.mode) ? params.mode : 'cleaning';
+  const isView = mode === 'view'; // spectator: camera only, no interaction
+  const layout = mode === 'plugging' ? 'plugging' : 'cleaning';
+  const courseNumber = params.course === true ? COURSE_LEVELS.findIndex(({ id }) => id === spec.id) + 1 : 0;
+  const catalog = params.catalog === 'archive' ? 'archive' : 'course';
+  const lesson = !isView && (layout === 'cleaning' || spec.intro === 'connect') ? spec.intro : null;
+  const focusWorkspace = !!lesson || (!isView && !!spec.courseGroup);
+  const courseHint = !isView && layout === 'cleaning' && spec.courseHint;
+  const timed = MODES[mode].timed;
   const startMono = !!session.get().monochrome;
   let monoPure = startMono; // stays true only if mono was on for the whole run
 
-  document.title = `${TIER_PARAMS[spec.tier].label.toUpperCase()} ${String(spec.index).padStart(2, '0')} · ${spec.title} (${MODES[mode].label}) · Neat-Cable`;
+  const stageLabel = courseNumber
+    ? 'COURSE ' + String(courseNumber).padStart(2, '0')
+    : TIER_PARAMS[spec.tier].label.toUpperCase() + ' ' + String(spec.index).padStart(2, '0');
+  document.title = `${stageLabel} · ${spec.title} (${MODES[mode].label}) · Neat-Cable`;
 
   const host = document.createElement('div');
   host.className = 'play-root';
@@ -50,16 +59,22 @@ export function mount(root, params) {
 
   const veil = document.createElement('div');
   veil.className = 'loading-veil';
-  veil.innerHTML = '<b>NEAT-CABLE</b><span>ROUTING CABLES…</span>';
+  const veilTitle = document.createElement('b');
+  veilTitle.textContent = 'NEAT-CABLE';
+  const veilMessage = document.createElement('span');
+  veilMessage.textContent = 'ROUTING CABLES…';
+  veil.append(veilTitle, veilMessage);
   host.appendChild(veil);
 
   let disposed = false;
-  let finished = false; // win fired — locks HUD controls during the settle window
+  let finished = false;
   let game = null, camera = null, renderer = null, input = null, loop = null;
-  let hud = null, timer = null;
+  let hud = null, timer = null, picker = null;
   let mmCanvas = null, mmCtx = null, mmMap = null, mmH = 120;
   let resizeTimer = 0;
-  let fitted = false; // fitWorld ran against a real (non-zero) viewport
+  let fitted = false; // the initial view was set against a real viewport
+  let workArea = null;
+  let blockedPort = null;
 
   // Build on the next frame so the loading veil paints first —
   // levelGen + settle for The F takes a few hundred ms. The setTimeout
@@ -80,8 +95,21 @@ export function mount(root, params) {
 
     camera = createCamera();
     camera.setViewport(host.clientWidth || 1, host.clientHeight || 1, Math.min(window.devicePixelRatio || 1, 2));
-    camera.fitWorld(game.level.world);
-    fitted = host.clientWidth > 2; // background-tab boot gets refit on first visible frame
+    if (focusWorkspace) {
+      const points = game.level.cables.flatMap((cable) => [
+        game.endPos(cable, 0), game.endPos(cable, 1),
+        game.portsById.get(cable.portAId), game.portsById.get(cable.portBId),
+      ]);
+      const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      workArea = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    }
+    if (lesson === 'free-port') {
+      blockedPort = game.level.ports.find((port) => (
+        port.occupiedBy && port.correctCableId && port.occupiedBy !== port.correctCableId
+      ));
+    }
+    fitInitialView();
 
     renderer = createRenderer({
       mount: host,
@@ -89,6 +117,8 @@ export function mount(root, params) {
       camera,
       getInput: () => (input ? input.state : EMPTY_INPUT),
       getMono: () => session.get().monochrome,
+      lesson,
+      courseGroup: spec.courseGroup,
       settings,
     });
     game.onStaticChange = () => renderer.markStatic();
@@ -98,10 +128,12 @@ export function mount(root, params) {
     hud = createHUD(host, {
       spec,
       mode,
+      stageLabel,
       onMenu: () => {
         if (finished) return; // win settle window — result screen is coming
         sfx('ui');
-        navigate('levelSelect');
+        if (courseNumber) navigate('menu');
+        else navigate('levelSelect', { catalog });
       },
       onReset: doReset,
       onToggleMono: () => {
@@ -114,6 +146,11 @@ export function mount(root, params) {
     });
     hud.setMono(startMono);
     hud.setProgress(game.winStatus());
+    if (courseHint) {
+      const zoomTip = spec.courseGroup === 'maker' ? '' : ' Pinch or scroll to zoom.';
+      hud.setLesson(courseHint + zoomTip);
+    }
+    refreshLesson();
 
     input = attachInput({
       canvas: renderer.activeCanvas,
@@ -121,18 +158,27 @@ export function mount(root, params) {
       game,
       spectator: isView,
       callbacks: {
-        onFirstInteract: () => { if (timed) timer.start(); },
-        onSeatResult: () => hud.setProgress(game.winStatus()),
+        onFirstInteract: (startedAt) => { if (timed) timer.start(startedAt); },
+        onSeatResult: (result, _cable, port) => {
+          hud.setProgress(game.winStatus());
+          picker?.announce(result, port);
+        },
+        onSelectionChange: (selected) => picker?.setSelection(selected),
         onResetKey: doReset,
       },
     });
+    if (!isView) picker = createConnectionPicker(host, game, input);
 
-    game.onProgress = (ws) => hud.setProgress(ws);
+    game.onProgress = (ws) => {
+      hud.setProgress(ws);
+      picker?.refresh();
+      refreshLesson();
+    };
     if (!isView) game.onWin = onWin;
 
     // minimap for large tiers / small viewports
-    const needMini = TIER_PARAMS[spec.tier].minimap
-      || game.level.world.w / Math.max(1, host.clientWidth) > 2.4;
+    const needMini = !lesson && spec.courseGroup !== 'maker' && (TIER_PARAMS[spec.tier].minimap
+      || game.level.world.w / Math.max(1, host.clientWidth) > 2.4);
     if (needMini) buildMinimap();
 
     window.addEventListener('resize', onResize);
@@ -176,15 +222,26 @@ export function mount(root, params) {
     game.step(dt);
   }
 
+  function fitInitialView() {
+    camera.fitWorld(game.level.world);
+    if (workArea) camera.fitRegion(workArea);
+    fitted = host.clientWidth > 2 && host.clientHeight > 2;
+  }
+
+  function refreshLesson() {
+    if (lesson !== 'match-labels' && lesson !== 'free-port') return;
+    const occupied = blockedPort?.occupiedBy && blockedPort.occupiedBy !== blockedPort.correctCableId;
+    hud.setLesson(occupied
+      ? 'Free port ' + blockedPort.label + ' first. Move the plug occupying it.'
+      : 'Match each loose cable’s tag to the port with the same ID.');
+  }
+
   function renderFn(now) {
     // self-heal viewport: covers background-tab boot and missed resize events
     const cw = host.clientWidth, ch = host.clientHeight;
     if (cw > 2 && (cw !== camera.vw || ch !== camera.vh)) {
       renderer.resize();
-      if (!fitted) {
-        camera.fitWorld(game.level.world);
-        fitted = true;
-      }
+      if (!fitted || focusWorkspace) fitInitialView();
     }
     renderer.render(now);
     if (timed) hud.setTimer(formatMs(timer.elapsed()));
@@ -195,7 +252,7 @@ export function mount(root, params) {
     if (finished) return; // win settle window — result screen is coming
     sfx('ui');
     // deterministic levelGen → identical initial state on remount
-    navigate('play', { levelId: spec.id, mode });
+    navigate('play', { levelId: spec.id, mode, course: !!courseNumber, catalog });
   }
 
   function onWin() {
@@ -204,44 +261,48 @@ export function mount(root, params) {
     timer.stop();
     renderer.setBrightness(1);
     sfx('chime');
-    const timeMs = timed ? timer.elapsed() : null; // Plugging is untimed
+    const timeMs = timed ? timer.elapsed() : null;
+    picker?.hide();
+    const clearStatus = document.createElement('p');
+    clearStatus.className = 'play-clear';
+    clearStatus.setAttribute('role', 'status');
+    host.appendChild(clearStatus);
+    clearStatus.textContent = timeMs === null ? 'NEAT!' : 'NEAT! · ' + formatMs(timeMs);
 
-    // Persist the win IMMEDIATELY — the capture below is cosmetic and must
-    // never gate the clear/best-time write.
     const mono = monoPure;
-    let best = null, isRecord = false;
+    let best = null, isRecord = false, persistent = true;
     try {
       if (timed) {
         isRecord = saveBest(spec.id, mode, mono, timeMs);
         best = getBest(spec.id, mode, mono);
-      } else {
+        isRecord = isRecord && best === Math.round(timeMs);
+        persistent = isProgressPersistent();
+      } else if (mode === 'plugging') {
         markCleared(spec.id, mode, mono);
+        persistent = isProgressPersistent();
       }
     } catch (e) {
+      persistent = false;
       console.error('progress write failed', e);
     }
 
-    // let the last cables visually settle, then capture & hand off
-    setTimeout(async () => {
-      if (disposed) return;
-      let card = null, blob = null;
-      try {
-        const playCanvas = captureScene(renderer);
-        card = await buildResultCard({ playCanvas, spec, mode, monochrome: mono, timeMs, best, isRecord });
-        blob = await canvasToBlob(card).catch(() => null);
-      } catch (e) {
-        console.error('capture failed — falling back to text result', e);
-      }
-      if (disposed) return;
-      session.set({ lastResult: { spec, mode, mono, timeMs, best, isRecord, card, blob } });
-      navigate('result');
-    }, 650);
+    const renderCard = () => {
+      // Let the final connections settle in the retained scene once the result is visible.
+      for (let frame = 0; frame < 30; frame++) game.step(1 / 60);
+      const playCanvas = captureScene(renderer, undefined, undefined, { monochrome: mono });
+      return buildResultCard({ playCanvas, spec, mode, stageLabel, monochrome: mono, timeMs, best, isRecord });
+    };
+    session.set({ lastResult: { spec, mode, stageLabel, courseNumber, catalog, mono, timeMs, best, isRecord, persistent, renderCard } });
+    navigate('result');
   }
 
   function onResize() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      if (!disposed && renderer) renderer.resize();
+      if (disposed || !renderer) return;
+      const sizeChanged = host.clientWidth !== camera.vw || host.clientHeight !== camera.vh;
+      renderer.resize();
+      if (sizeChanged && (!fitted || focusWorkspace)) fitInitialView();
     }, 120);
   }
 

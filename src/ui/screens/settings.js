@@ -1,5 +1,5 @@
 import { navigate } from '../router.js';
-import { getSettings, updateSettings, resetAllProgress, totalCleared } from '../../storage/progress.js';
+import { getSettings, updateSettings, resetAllProgress, isProgressPersistent } from '../../storage/progress.js';
 import { setSoundEnabled, sfx } from '../../audio/sfx.js';
 
 /**
@@ -60,31 +60,40 @@ export function mount(root) {
   rn.textContent = 'Reset Progress';
   const rd = document.createElement('span');
   rd.className = 'setting-row__desc';
-  rd.textContent = `Erase all best times and unlocks (${totalCleared()} cleared).`;
+  const resetDescription = 'Erase this release’s clears, best times and unlocks.';
+  rd.textContent = resetDescription;
   resetText.append(rn, rd);
   const resetBtn = document.createElement('button');
   resetBtn.className = 'btn btn--danger btn--small';
   resetBtn.textContent = 'RESET';
   let armed = false;
+  let resetTimer = 0;
   resetBtn.addEventListener('click', () => {
     if (!armed) {
       armed = true;
       resetBtn.textContent = 'CONFIRM?';
-      setTimeout(() => { armed = false; resetBtn.textContent = 'RESET'; }, 2500);
+      resetTimer = setTimeout(() => { armed = false; resetBtn.textContent = 'RESET'; }, 2500);
       return;
     }
     resetAllProgress();
+    clearTimeout(resetTimer);
     sfx('pop');
     armed = false;
     resetBtn.textContent = 'DONE';
-    rd.textContent = 'Erase all best times and unlocks (0 cleared).';
-    setTimeout(() => { resetBtn.textContent = 'RESET'; }, 1500);
+    rd.textContent = isProgressPersistent() ? 'Progress cleared.' : 'Progress cleared for this tab only.';
+    resetTimer = setTimeout(() => {
+      resetBtn.textContent = 'RESET';
+      rd.textContent = resetDescription;
+    }, 1500);
   });
   resetRow.append(resetText, resetBtn);
   list.appendChild(resetRow);
 
-  inner.append(backRow, heading, list);
-  return () => {};
+  const storageNote = document.createElement('p');
+  storageNote.className = 'result__note';
+  storageNote.textContent = 'Progress and settings are stored in this browser. Sharing uses your device’s share sheet.';
+  inner.append(backRow, heading, list, storageNote);
+  return () => clearTimeout(resetTimer);
 }
 
 function toggleRow(name, desc, getVal, setVal) {
@@ -103,6 +112,7 @@ function toggleRow(name, desc, getVal, setVal) {
   const t = document.createElement('button');
   t.className = 'toggle';
   t.setAttribute('role', 'switch');
+  t.setAttribute('aria-label', name);
   const sync = () => {
     const on = getVal();
     t.classList.toggle('on', on);

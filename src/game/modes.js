@@ -1,11 +1,11 @@
 /**
  * Play mode metadata.
- * Both modes share the same deterministic topology per LevelSpec; only the
- * initial state differs (gen/mess.js):
+ * Modes share the same deterministic topology per LevelSpec:
  *   - Cleaning (timed): cables hang off the equipment — one end seated,
  *     the other misplugged or dangling. Race the clock.
  *   - Plugging (untimed): brand-new cables coiled on the floor; plug BOTH
  *     ends of every cable. No timer — a zen wiring session.
+ *   - Practice: the introductory Cleaning layouts without a timer or records.
  *
  * @typedef {'cleaning'|'plugging'} PlayMode
  */
@@ -23,6 +23,13 @@ export const MODES = {
     id: 'plugging',
     label: 'Plugging',
     hint: 'Fresh cables on the floor. Plug both ends of every cable — untimed.',
+    timed: false,
+    playable: true,
+  },
+  practice: {
+    id: 'practice',
+    label: 'Practice',
+    hint: 'Learn the first three stages at your own pace.',
     timed: false,
     playable: true,
   },

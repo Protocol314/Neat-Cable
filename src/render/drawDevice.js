@@ -113,58 +113,109 @@ function paintGenericPanel(g, device, base = '#17191d') {
   grainOverlay(g, 0, 0, w, h, device.seed, 0.4);
 }
 
+function portBank(device, ports, horizontal = 16) {
+  if (!ports.length) return null;
+  const xs = ports.map((port) => port.x - device.x);
+  const ys = ports.map((port) => port.y - device.y);
+  const x = Math.max(3, Math.min(...xs) - horizontal);
+  const y = Math.max(3, Math.min(...ys) - 13);
+  return {
+    x, y,
+    w: Math.min(device.w - 3, Math.max(...xs) + horizontal) - x,
+    h: Math.min(device.h - 3, Math.max(...ys) + 18) - y,
+  };
+}
+
+function paintServiceInset(g, { x, y, w, h }, metal = '#262d35') {
+  g.fillStyle = panelGrad(g, x, y, w, h, metal, '#151a20', '#323c46');
+  roundRectPath(g, x, y, w, h, 4);
+  g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.66)';
+  g.lineWidth = 1;
+  g.stroke();
+  g.fillStyle = 'rgba(205,217,230,0.14)';
+  g.fillRect(x + 4, y + h - 2, w - 8, 1);
+}
+
 function paintSwitch(g, device) {
   const { w, h } = device;
-  paintGenericPanel(g, device);
+  paintGenericPanel(g, device, '#232d36');
   rackEars(g, device);
-  // recessed port field
-  g.fillStyle = 'rgba(0,0,0,0.32)';
-  roundRectPath(g, 88, 5, w - 104, h - 10, 3);
-  g.fill();
-  label(g, device, 12, h - 12, 8);
-  screwHead(g, 50, h - 11, 2.6, 1.1);
+  const ports = portBank(device, device.ports);
+  if (ports) paintServiceInset(g, ports, '#1e262f');
+  const left = ports?.x ?? w - 10;
+  label(g, device, 12, h - 11, Math.min(8, (left - 18) / 13), 'left');
+  if (left > 86) {
+    ventSlots(g, 39, 9, Math.min(74, left - 45), Math.min(18, h - 28), { cols: 7, rows: 2 });
+  }
+  const types = ['rj45', 'sfp_dac', 'fiber_lc', 'power'];
+  for (const type of types) {
+    const bank = portBank(device, device.ports.filter((port) => port.type === type), 12);
+    if (!bank) continue;
+    g.fillStyle = type === 'rj45' ? '#5e7c8a' : '#7c8791';
+    g.fillRect(bank.x + 3, bank.y - 2, bank.w - 6, 1.6);
+  }
 }
 
 function paintPatchPanel(g, device) {
   const { w, h } = device;
-  g.fillStyle = panelGrad(g, 0, 0, w, h, '#3a3f47', '#5b6270', '#1c2027');
+  g.fillStyle = panelGrad(g, 0, 0, w, h, '#43505b', '#6b7984', '#202833');
   roundRectPath(g, 0, 0, w, h, 3);
   g.fill();
-  brushedStripes(g, 0, 0, w, h, device.seed, { horizontal: true, alpha: 0.07 });
-  g.fillStyle = 'rgba(255,255,255,0.12)';
-  g.fillRect(2, 1, w - 4, 1.5);
-  g.fillStyle = 'rgba(0,0,0,0.4)';
-  g.fillRect(0, h - 2, w, 2);
+  brushedStripes(g, 0, 1, w, h - 2, device.seed, { alpha: 0.10, count: 19 });
+  const bank = portBank(device, device.ports);
+  if (bank) {
+    paintServiceInset(g, bank, '#2b363f');
+    const columns = [...new Set(device.ports.map((port) => port.x - device.x))];
+    g.fillStyle = 'rgba(199,214,225,0.53)';
+    for (const x of columns) g.fillRect(x - 2, Math.max(3, bank.y - 4), 4, 2);
+  }
   rackEars(g, device);
-  label(g, device, 12, h / 2, 8);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.font = `700 10px ${MONO_FONT}`;
+  g.fillStyle = '#d0dae3';
+  g.fillText(device.code + ' / PATCH', 9, h * 0.46, (bank?.x ?? w) - 12);
+  g.font = `600 7px ${MONO_FONT}`;
+  g.fillStyle = '#a6b5c0';
+  g.fillText(device.ports.length + ' PORTS', 9, h * 0.68, (bank?.x ?? w) - 12);
 }
 
 function paintServer(g, device) {
   const { w, h } = device;
-  paintGenericPanel(g, device);
+  paintGenericPanel(g, device, '#252b33');
   rackEars(g, device);
-  const twoU = h > 80;
-  // drive bays on the left half
-  const bays = twoU ? 8 : 4;
-  const rows = twoU ? 2 : 1;
-  const cols = bays / rows;
-  const bayW = (w * 0.42 - 16) / cols, bayH = (h - 16) / rows;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const bx = 50 + c * bayW, by = 8 + r * bayH;
-      g.fillStyle = '#101317';
-      roundRectPath(g, bx, by, bayW - 4, bayH - 4, 2);
-      g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.05)';
-      g.fillRect(bx, by, bayW - 4, 1);
-      g.fillStyle = ((device.seed >> (r * cols + c)) & 1) ? '#3ecf8e' : '#2a2f37';
-      g.beginPath();
-      g.arc(bx + bayW - 10, by + bayH / 2 - 2, 1.6, 0, Math.PI * 2);
-      g.fill();
-    }
+  const ports = portBank(device, device.ports);
+  const left = ports?.x ?? w - 12;
+  const coolerW = left - 58;
+  if (coolerW > 26) {
+    paintServiceInset(g, { x: 44, y: 7, w: coolerW, h: h - 14 }, '#182027');
+    const cols = Math.max(3, Math.min(18, Math.floor(coolerW / 13)));
+    const rows = h > 80 ? 5 : 3;
+    ventSlots(g, 48, 10, coolerW - 8, h - 20, { cols, rows, slotH: 3 });
+    screwHead(g, left - 19, 12, 2.5, 0.9);
   }
-  ventSlots(g, w * 0.44 + 8, 8, w * 0.04, h - 16, { cols: 2, rows: twoU ? 6 : 3 });
-  label(g, device, 12, h - 10, 7, 'left', true);
+  if (ports) paintServiceInset(g, ports, '#2b333c');
+  const power = portBank(device, device.ports.filter((port) => port.type === 'power'), 15);
+  if (power) {
+    const { x, y, w: pw, h: ph } = power;
+    g.strokeStyle = '#76828d';
+    g.lineWidth = 1;
+    roundRectPath(g, x + 1, y + 1, pw - 2, ph - 2, 3);
+    g.stroke();
+    g.fillStyle = '#8d6f53';
+    g.fillRect(x + 4, y + ph - 5, pw - 8, 2);
+  }
+  const io = portBank(device, device.ports.filter((port) => port.type !== 'power'), 12);
+  if (io) {
+    g.fillStyle = '#657a88';
+    g.fillRect(io.x + 2, io.y - 3, io.w - 4, 1.5);
+  }
+  g.font = `700 8px ${MONO_FONT}`;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#a7b8c5';
+  g.fillText(device.code + ' ' + (h > 80 ? '2U' : '1U'), 8, h - 9);
 }
 
 function paintNas(g, device) {
@@ -200,22 +251,46 @@ function paintNas(g, device) {
 
 function paintMacMini(g, device) {
   const { w, h } = device;
-  // brushed aluminum rounded body
-  g.fillStyle = panelGrad(g, 0, 0, w, h, '#9aa0a8', '#c3c9d1', '#5f6670');
-  roundRectPath(g, 0, 0, w, h, 12);
+  // Upper shell, recessed seam and rubber feet read as a small enclosure.
+  g.fillStyle = '#12171d';
+  roundRectPath(g, 13, h - 10, 25, 9, 3);
   g.fill();
-  brushedStripes(g, 2, 2, w - 4, h - 4, device.seed, { horizontal: true, alpha: 0.08 });
-  g.strokeStyle = 'rgba(0,0,0,0.35)';
+  roundRectPath(g, w - 38, h - 10, 25, 9, 3);
+  g.fill();
+  g.fillStyle = panelGrad(g, 0, 8, w, h - 12, '#515d69', '#85919d', '#222b34');
+  roundRectPath(g, 0, 8, w, h - 12, 11);
+  g.fill();
+  g.fillStyle = panelGrad(g, 1, 2, w - 2, 36, '#808e99', '#b5c1c9', '#56616e');
+  roundRectPath(g, 1, 2, w - 2, 38, 10);
+  g.fill();
+  brushedStripes(g, 12, 5, w - 24, 27, device.seed, { alpha: 0.11, count: 16 });
+  g.fillStyle = '#3a4752';
+  g.fillRect(6, 35, w - 12, 3);
+  g.fillStyle = 'rgba(217,229,238,0.30)';
+  g.fillRect(9, 39, w - 18, 1);
+  ventSlots(g, w * 0.42, 13, w * 0.43, 12, { cols: 13, rows: 1, slotH: 5 });
+  const bank = portBank(device, device.ports);
+  if (bank) paintServiceInset(g, bank, '#202a33');
+  const groups = [
+    ['power'],
+    ['usb_c', 'usb_a', 'rj45'],
+    ['hdmi', 'displayport'],
+  ];
+  for (const group of groups) {
+    const section = portBank(device, device.ports.filter((port) => group.includes(port.type)), 9);
+    if (!section) continue;
+    g.fillStyle = '#748796';
+    g.fillRect(section.x, section.y - 3, section.w, 1.5);
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.44)';
   g.lineWidth = 1;
-  roundRectPath(g, 0.5, 0.5, w - 1, h - 1, 12);
+  roundRectPath(g, 0.5, 2.5, w - 1, h - 7, 11);
   g.stroke();
-  // recessed port strip along the bottom
-  g.fillStyle = 'rgba(12,14,17,0.85)';
-  roundRectPath(g, 8, h - 32, w - 16, 26, 6);
+  g.fillStyle = '#343f48';
+  g.beginPath();
+  g.arc(14, 14, 4.2, 0, 2 * Math.PI);
   g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.1)';
-  g.fillRect(10, h - 7, w - 20, 1.2);
-  label(g, device, 12, 12, 7, 'left', true);
+  label(g, device, 24, 15, 8, 'left');
 }
 
 function paintDisplay(g, device) {
@@ -271,27 +346,36 @@ function paintPdu(g, device) {
 
 function paintRackFrame(g, device) {
   const { w, h } = device;
-  // outer frame
-  g.fillStyle = panelGrad(g, 0, 0, w, h, '#22262d', '#343a43', '#111318');
-  roundRectPath(g, 0, 0, w, h, 6);
+  g.fillStyle = panelGrad(g, 0, 0, w, h, '#242b33', '#4b5662', '#131920');
+  roundRectPath(g, 0, 0, w, h, 7);
   g.fill();
-  // inner cavity
-  g.fillStyle = '#0b0d11';
-  roundRectPath(g, 30, 38, w - 60, h - 68, 3);
+  g.fillStyle = panelGrad(g, 27, 38, w - 54, h - 68, '#0d1116', '#090d11', '#19222b');
+  roundRectPath(g, 27, 38, w - 54, h - 68, 3);
   g.fill();
-  // mounting rails with square holes every 1U/3
-  g.fillStyle = '#2b313a';
-  g.fillRect(30, 38, 9, h - 68);
-  g.fillRect(w - 39, 38, 9, h - 68);
-  g.fillStyle = '#07090c';
-  for (let y = 44; y < h - 40; y += 18.6) {
-    g.fillRect(32.5, y, 4, 6);
-    g.fillRect(w - 36.5, y, 4, 6);
+  for (const x of [8, w - 21]) {
+    // Cable-management finger duct sits outside the mounting rail.
+    paintServiceInset(g, { x, y: 37, w: 13, h: h - 68 }, '#1e2730');
+    for (let y = 44; y < h - 46; y += 21) {
+      g.fillStyle = '#0a1015';
+      g.fillRect(x + 3, y, 7, 7);
+      g.fillStyle = 'rgba(182,201,216,0.25)';
+      g.fillRect(x + 2, y + 7, 9, 1);
+    }
   }
-  // top/bottom caps + branding
+  for (const x of [26, w - 34]) {
+    g.fillStyle = '#465564';
+    g.fillRect(x, 38, 8, h - 68);
+    for (let y = 45; y < h - 39; y += 18.6) {
+      g.fillStyle = '#0b1117';
+      g.fillRect(x + 2, y, 4, 5);
+    }
+  }
   g.fillStyle = 'rgba(255,255,255,0.07)';
   g.fillRect(3, 2, w - 6, 2);
-  g.fillStyle = 'rgba(231,235,240,0.4)';
+  g.fillStyle = '#111920';
+  g.fillRect(32, 32, w - 64, 2);
+  g.fillRect(32, h - 26, w - 64, 2);
+  g.fillStyle = '#a6b7c6';
   g.font = `700 11px ${MONO_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -409,33 +493,83 @@ function paintLinebot(g, device) {
 
 function paintPiCluster(g, device) {
   const { w, h } = device;
-  const baseH = 56;
-  const boards = 4;
-  const slotH = (h - baseH - 14) / boards;
-  // acrylic side rails
-  g.fillStyle = 'rgba(199,204,210,0.16)';
-  g.fillRect(6, 6, 8, h - baseH);
-  g.fillRect(w - 14, 6, 8, h - baseH);
-  // stacked PCBs
-  for (let i = 0; i < boards; i++) {
-    const y = 10 + i * slotH;
-    g.fillStyle = panelGrad(g, 12, y, w - 24, slotH * 0.6, '#0e6b46', '#18936a', '#07402b');
-    roundRectPath(g, 12, y, w - 24, slotH * 0.6, 3);
-    g.fill();
-    g.fillStyle = '#101317';
-    g.fillRect(20, y + 4, 22, slotH * 0.34);
-    g.fillStyle = '#c9a24a';
-    for (let x = w - 66; x < w - 30; x += 5) g.fillRect(x, y + 4, 2.5, 4);
-    // standoffs
-    g.fillStyle = '#8b94a3';
-    g.fillRect(16, y + slotH * 0.6, 3, slotH * 0.4);
-    g.fillRect(w - 19, y + slotH * 0.6, 3, slotH * 0.4);
-  }
-  // base I/O plate (ports live here)
-  g.fillStyle = panelGrad(g, 4, h - baseH, w - 8, baseH, '#191c21', '#262b33', '#0e1013');
-  roundRectPath(g, 4, h - baseH, w - 8, baseH, 4);
+  const baseY = h - 56;
+  const spacing = (baseY - 21) / 4;
+  const left = 14, right = w - 14;
+
+  // Open aluminum cage with brass standoffs between each board.
+  g.fillStyle = panelGrad(g, 6, 4, w - 12, baseY, '#343f46', '#809095', '#202830');
+  roundRectPath(g, 6, 5, w - 12, 8, 3);
   g.fill();
-  label(g, device, w / 2, 5, 6.5, 'center', true);
+  for (const x of [left + 5, right - 5]) {
+    g.fillStyle = '#4a565c';
+    g.fillRect(x - 3, 10, 6, baseY - 8);
+    g.fillStyle = '#91a0a0';
+    g.fillRect(x - 3, 10, 1.5, baseY - 8);
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const y = 15 + i * spacing;
+    const pcbH = spacing * 0.64;
+    g.fillStyle = '#0d302b';
+    roundRectPath(g, left, y + 7, right - left, pcbH, 3);
+    g.fill();
+    g.fillStyle = panelGrad(g, left, y, right - left, pcbH, '#246453', '#427d68', '#164737');
+    g.beginPath();
+    g.moveTo(left + 8, y);
+    g.lineTo(right - 8, y);
+    g.lineTo(right, y + pcbH);
+    g.lineTo(left, y + pcbH);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#4c8c75';
+    g.lineWidth = 1;
+    g.stroke();
+
+    // Packaged SoC, finned heat sink, and the dual-row pin header.
+    const chipX = w * 0.29, chipW = w * 0.24;
+    g.fillStyle = '#102421';
+    roundRectPath(g, chipX - 3, y + 5, chipW + 6, 15, 2);
+    g.fill();
+    g.fillStyle = panelGrad(g, chipX, y - 1, chipW, 13, '#3c4d50', '#748383', '#273637');
+    roundRectPath(g, chipX, y - 1, chipW, 13, 2);
+    g.fill();
+    g.fillStyle = '#9aa5a2';
+    for (let fin = 3; fin < chipW - 2; fin += 5) g.fillRect(chipX + fin, y, 2, 9);
+    const headerX = w * 0.56, headerW = w * 0.17;
+    g.fillStyle = '#171e20';
+    g.fillRect(headerX, y + 2, headerW, 12);
+    g.fillStyle = '#b79d64';
+    for (let pin = 3; pin < headerW - 1; pin += 4.5) {
+      g.fillRect(headerX + pin, y + 4, 1.8, 2.8);
+      g.fillRect(headerX + pin, y + 9, 1.8, 2.8);
+    }
+
+    // Closed metal shells on the board edge, separate from the playable
+    // sockets in the backplane below.
+    const shieldW = w * 0.085;
+    g.fillStyle = panelGrad(g, right - shieldW - 6, y + 2, shieldW, 13, '#727d80', '#adbac0', '#394548');
+    roundRectPath(g, right - shieldW - 6, y + 2, shieldW, 13, 2);
+    g.fill();
+    for (const x of [left + 7, right - 7]) {
+      g.fillStyle = '#837352';
+      g.fillRect(x - 2.3, y + pcbH, 4.6, 7);
+      g.fillStyle = '#b19b6a';
+      g.fillRect(x - 2.3, y + pcbH, 1.5, 6);
+    }
+  }
+
+  // Backplane face surrounds the original two socket rows.
+  g.fillStyle = panelGrad(g, 3, baseY, w - 6, 56, '#27323a', '#4e5b61', '#181f27');
+  roundRectPath(g, 3, baseY, w - 6, 56, 5);
+  g.fill();
+  g.fillStyle = '#171e24';
+  roundRectPath(g, 8, baseY + 5, w - 16, 44, 4);
+  g.fill();
+  g.fillStyle = 'rgba(225,237,237,0.14)';
+  g.fillRect(9, baseY + 50, w - 18, 1);
+  screwHead(g, 6.5, baseY + 6, 2, 0.3);
+  screwHead(g, w - 6.5, h - 6, 2, 1.5);
 }
 
 function paintRobotArm(g, device) {
@@ -507,54 +641,105 @@ function paintMiner(g, device) {
   label(g, device, w * 0.5, h - 34, 6.5, 'left', true);
 }
 
+function paintLabCylinder(g, x, y, w, h, base, light, dark) {
+  const sheen = g.createLinearGradient(x, y, x + w, y);
+  sheen.addColorStop(0, dark);
+  sheen.addColorStop(0.22, light);
+  sheen.addColorStop(0.6, base);
+  sheen.addColorStop(1, dark);
+  g.fillStyle = sheen;
+  roundRectPath(g, x, y, w, h, Math.min(8, h * 0.2));
+  g.fill();
+}
+
 function paintMicroscope(g, device) {
   const { w, h } = device;
-  // vacuum chamber base
-  g.fillStyle = panelGrad(g, w * 0.08, h * 0.55, w * 0.84, h * 0.45, '#9aa0a8', '#c3c9d1', '#5f6670');
-  roundRectPath(g, w * 0.08, h * 0.55, w * 0.84, h * 0.45, 8);
-  g.fill();
-  brushedStripes(g, w * 0.08, h * 0.55, w * 0.84, h * 0.45, device.seed, { horizontal: true, alpha: 0.06 });
-  // electron column (stacked rings narrowing upward)
-  const cx = w * 0.32;
-  const widths = [64, 76, 58, 70, 52, 62];
-  let y = h * 0.55;
-  for (let i = 0; i < widths.length; i++) {
-    const ww = widths[i], hh = h * 0.45 / widths.length * 0.94;
-    y -= hh + 2;
-    g.fillStyle = panelGrad(g, cx - ww / 2, y, ww, hh, i % 2 ? '#8b929c' : '#aab1ba', '#d5dae0', '#565d67');
-    roundRectPath(g, cx - ww / 2, y, ww, hh, 4);
-    g.fill();
+  const cx = w * 0.31;
+  const chamberY = h * 0.49;
+
+  // A tall lens column enters a separate sample chamber.
+  paintLabCylinder(g, cx - w * 0.105, h * 0.055, w * 0.21, h * 0.13,
+    '#596771', '#9eacb3', '#34434e');
+  paintLabCylinder(g, cx - w * 0.124, h * 0.15, w * 0.248, h * 0.31,
+    '#8a969e', '#c8d0d1', '#53616d');
+  for (const [y, width, height] of [[0.18, 0.27, 0.034], [0.29, 0.295, 0.049], [0.41, 0.345, 0.105]]) {
+    paintLabCylinder(g, cx - (w * width) / 2, h * y, w * width, h * height,
+      '#697782', '#aebec0', '#43515b');
+    g.fillStyle = 'rgba(232,240,237,0.18)';
+    g.fillRect(cx - w * width * 0.44, h * y + 3, w * width * 0.88, 2);
   }
-  // gun cap
-  g.fillStyle = '#3a3f47';
-  roundRectPath(g, cx - 20, y - 16, 40, 16, 5);
+
+  // Enclosure, side seam, and a dark sample door with a latch.
+  g.fillStyle = panelGrad(g, w * 0.065, chamberY, w * 0.87, h - chamberY, '#89969d', '#b6c2c2', '#4b5964');
+  roundRectPath(g, w * 0.065, chamberY, w * 0.87, h - chamberY - 3, 8);
   g.fill();
-  // side console with screen
-  g.fillStyle = panelGrad(g, w * 0.56, h * 0.3, w * 0.34, h * 0.24, '#17191d', '#2a2e35', '#0d0f12');
-  roundRectPath(g, w * 0.56, h * 0.3, w * 0.34, h * 0.24, 5);
+  const seamY = chamberY + h * 0.032;
+  g.fillStyle = '#71818b';
+  g.fillRect(w * 0.073, seamY, w * 0.855, 2);
+  g.fillStyle = '#a6b4b6';
+  g.fillRect(w * 0.073, seamY + 2, w * 0.855, 1);
+  const hatchX = w * 0.116, hatchY = h * 0.57, hatchW = w * 0.38, hatchH = h * 0.24;
+  g.fillStyle = '#33424b';
+  roundRectPath(g, hatchX - 3, hatchY - 3, hatchW + 6, hatchH + 6, 13);
   g.fill();
-  g.fillStyle = '#0a2c3d';
-  g.fillRect(w * 0.585, h * 0.325, w * 0.29, h * 0.15);
-  g.fillStyle = 'rgba(57,182,230,0.35)';
+  g.fillStyle = panelGrad(g, hatchX, hatchY, hatchW, hatchH, '#586872', '#74838c', '#34424d');
+  roundRectPath(g, hatchX, hatchY, hatchW, hatchH, 10);
+  g.fill();
+  g.fillStyle = '#1b252c';
+  roundRectPath(g, hatchX + hatchW * 0.14, hatchY + hatchH * 0.36, hatchW * 0.72, hatchH * 0.28, 5);
+  g.fill();
+  paintLabCylinder(g, hatchX + hatchW * 0.24, hatchY + hatchH * 0.43, hatchW * 0.52, hatchH * 0.14,
+    '#8e9ca0', '#c9d3d4', '#4a5a64');
+  screwHead(g, hatchX + 10, hatchY + 10, 2.7, 0.3);
+  screwHead(g, hatchX + hatchW - 10, hatchY + hatchH - 10, 2.7, 1.4);
+
+  // Separate status console. Its screen depicts a grayscale sample.
+  const screenX = w * 0.575, screenY = h * 0.27;
+  const screenW = w * 0.36, screenH = h * 0.17;
+  g.fillStyle = panelGrad(g, screenX, screenY, screenW, screenH, '#2b3841', '#44535b', '#17232b');
+  roundRectPath(g, screenX, screenY, screenW, screenH, 5);
+  g.fill();
+  g.fillStyle = '#202c34';
+  g.fillRect(screenX + screenW * 0.43, screenY + screenH, screenW * 0.19, chamberY - screenY - screenH);
+  const displayX = screenX + 7, displayY = screenY + 7;
+  const displayW = screenW - 14, displayH = screenH - 14;
+  g.fillStyle = '#182224';
+  g.fillRect(displayX, displayY, displayW, displayH);
+  g.save();
   g.beginPath();
-  g.arc(w * 0.73, h * 0.4, h * 0.05, 0, Math.PI * 2);
-  g.fill();
-  // knobs
-  for (const kx of [0.62, 0.72, 0.82]) {
-    g.fillStyle = '#3a3f47';
-    g.beginPath();
-    g.arc(w * kx, h * 0.51, 5, 0, Math.PI * 2);
-    g.fill();
+  g.rect(displayX, displayY, displayW, displayH);
+  g.clip();
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 5; col++) {
+      const variation = ((device.seed + row * 7 + col * 11) >>> 0) % 5;
+      const x = displayX + displayW * (col + 0.33 + (row % 2) * 0.3) / 5;
+      const y = displayY + displayH * (row + 0.58) / 3;
+      g.beginPath();
+      g.ellipse(x, y, displayW * 0.09, displayH * (0.10 + variation * 0.015), Math.PI / 7, 0, Math.PI * 2);
+      g.fillStyle = `rgba(194,207,203,${0.14 + variation * 0.05})`;
+      g.fill();
+      g.strokeStyle = 'rgba(216,224,221,0.16)';
+      g.lineWidth = 0.7;
+      g.stroke();
+    }
   }
-  // chamber I/O recess (ports live inside it)
-  g.fillStyle = 'rgba(0,0,0,0.4)';
-  roundRectPath(g, w * 0.42, h - 66, w * 0.54, 52, 4);
+  g.restore();
+  g.fillStyle = '#b1bdbb';
+  g.fillRect(displayX + displayW * 0.66, displayY + displayH - 5, displayW * 0.23, 1.1);
+
+  // Playable ports stay in the original external service compartment.
+  const serviceX = w * 0.43, serviceY = h - 69, serviceW = w * 0.53;
+  g.fillStyle = panelGrad(g, serviceX, serviceY, serviceW, 61, '#222c36', '#38444c', '#141c23');
+  roundRectPath(g, serviceX, serviceY, serviceW, 61, 5);
   g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.06)';
-  g.fillRect(w * 0.42 + 2, h - 15.5, w * 0.54 - 4, 1.4);
-  screwHead(g, w * 0.14, h * 0.62, 3, 0.4);
-  screwHead(g, w * 0.3, h - 40, 3, 1.7);
-  label(g, device, w * 0.24, h * 0.6, 7, 'left', true);
+  g.fillStyle = 'rgba(196,210,207,0.18)';
+  g.fillRect(serviceX + 5, serviceY + 58, serviceW - 10, 1);
+  ventSlots(g, w * 0.55, h * 0.57, w * 0.31, h * 0.19, { cols: 4, rows: 4, slotW: w * 0.058, slotH: 3 });
+  g.fillStyle = '#36434c';
+  g.font = `700 13px ${MONO_FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('SEM', cx, h * 0.534);
 }
 
 function paintHumanoid(g, device) {
@@ -740,52 +925,105 @@ function paintEvCar(g, device) {
 function paintQuantum(g, device) {
   const { w, h } = device;
   const cx = w / 2;
-  // top service flange — the I/O panel: cryostat lines feed from ABOVE
-  g.fillStyle = panelGrad(g, 20, 30, w - 40, 46, '#191c21', '#262b33', '#0e1013');
-  roundRectPath(g, 20, 30, w - 40, 46, 5);
+  // A thin, open support keeps the cooling stages visible.
+  for (const x of [w * 0.075, w * 0.925 - 10]) {
+    g.fillStyle = panelGrad(g, x, 11, 10, h - 43, '#323d47', '#5d6c76', '#202830');
+    roundRectPath(g, x, 11, 10, h - 43, 3);
+    g.fill();
+    g.fillStyle = 'rgba(204,215,216,0.18)';
+    g.fillRect(x + 1.5, 21, 1, h - 69);
+  }
+
+  // Accessible room-temperature connector box at the existing port row.
+  g.fillStyle = panelGrad(g, 23, 12, w - 46, 67, '#3a4a55', '#637580', '#27333b');
+  roundRectPath(g, 23, 12, w - 46, 67, 5);
   g.fill();
-  g.fillStyle = 'rgba(0,0,0,0.35)';
-  roundRectPath(g, 26, 34, w - 52, 38, 3);
+  g.fillStyle = '#172127';
+  roundRectPath(g, 30, 31, w - 60, 43, 4);
   g.fill();
-  // metal top plate above the flange
-  g.fillStyle = panelGrad(g, 24, 12, w - 48, 16, '#8b929c', '#c2c8d0', '#565d67');
-  g.fillRect(24, 12, w - 48, 16);
-  screwHead(g, 32, 20, 2.8, 0.5);
-  screwHead(g, w - 32, 20, 2.8, 1.9);
-  // support frame
-  g.strokeStyle = '#2b313a';
-  g.lineWidth = 8;
-  g.strokeRect(14, 10, w - 28, h - 44);
-  // hanging gold stages
+  g.fillStyle = '#b8c9cd';
+  g.font = `700 9px ${MONO_FONT}`;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText('ROOM-TEMP I/O', 36, 23);
+  screwHead(g, 31, 21, 2.5, 0.5);
+  screwHead(g, w - 31, 21, 2.5, 1.9);
+
   const stages = [
-    { ww: w * 0.62, y: 100 }, { ww: w * 0.5, y: 160 },
-    { ww: w * 0.4, y: 218 }, { ww: w * 0.28, y: 272 },
+    { y: h * 0.19, width: w * 0.77 },
+    { y: h * 0.30, width: w * 0.67 },
+    { y: h * 0.42, width: w * 0.55 },
+    { y: h * 0.55, width: w * 0.47 },
+    { y: h * 0.68, width: w * 0.35 },
   ];
-  g.strokeStyle = '#c9a24a';
+
+  // Mounting columns and curved, fixed coax runs line the cutaway.
+  g.strokeStyle = '#777164';
   g.lineWidth = 2;
-  for (let i = 0; i < stages.length; i++) {
-    const s = stages[i];
-    // support rods from previous stage (topmost hangs off the flange)
-    const prev = i === 0 ? { ww: w - 72, y: 64 } : stages[i - 1];
-    for (const k of [-0.3, 0, 0.3]) {
+  for (let i = 1; i < stages.length; i++) {
+    const from = stages[i - 1], to = stages[i];
+    for (const side of [-1, 1]) {
+      const x = cx + side * to.width * 0.37;
       g.beginPath();
-      g.moveTo(cx + prev.ww * k, prev.y + 12);
-      g.lineTo(cx + s.ww * k, s.y);
+      g.moveTo(x, from.y);
+      g.lineTo(x, to.y);
       g.stroke();
     }
-    g.fillStyle = panelGrad(g, cx - s.ww / 2, s.y, s.ww, 13, '#c9a24a', '#e8c87e', '#7d6224');
-    roundRectPath(g, cx - s.ww / 2, s.y, s.ww, 13, 4);
-    g.fill();
   }
-  // core can
-  g.fillStyle = panelGrad(g, cx - 18, 294, 36, 44, '#aab1ba', '#d5dae0', '#565d67');
-  roundRectPath(g, cx - 18, 294, 36, 44, 8);
+  g.lineCap = 'round';
+  for (const [index, fraction] of [-0.24, -0.11, 0.10, 0.23].entries()) {
+    g.beginPath();
+    g.moveTo(cx + fraction * stages[0].width, stages[0].y);
+    for (let i = 1; i < stages.length; i++) {
+      const from = stages[i - 1], to = stages[i];
+      const x0 = cx + fraction * from.width, x1 = cx + fraction * to.width;
+      const curve = Math.sign(fraction) * (i % 2 ? 13 : -9);
+      const span = to.y - from.y;
+      g.bezierCurveTo(x0 + curve, from.y + span * 0.38,
+        x1 - curve * 0.73, to.y - span * 0.33, x1, to.y);
+    }
+    g.strokeStyle = '#322521';
+    g.lineWidth = 4.1;
+    g.stroke();
+    g.strokeStyle = index % 2 ? '#94623e' : '#bb8357';
+    g.lineWidth = 2.2;
+    g.stroke();
+  }
+  g.lineCap = 'butt';
+
+  // Brushed warm-metal flanges taper down toward the sealed shield can.
+  for (const [i, flange] of stages.entries()) {
+    const { y, width } = flange;
+    const rx = width / 2, ry = 5 + width * 0.027;
+    g.fillStyle = panelGrad(g, cx - rx, y, width, 9, '#846241', '#ad8b61', '#5c462f');
+    g.fillRect(cx - rx, y, width, 7);
+    g.beginPath();
+    g.ellipse(cx, y + 7, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = panelGrad(g, cx - rx, y - ry, width, ry * 2,
+      i === 0 ? '#889da3' : '#b0956b', i === 0 ? '#c6d0ce' : '#dec298', i === 0 ? '#53666d' : '#8c6a48');
+    g.beginPath();
+    g.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(239,218,183,0.24)';
+    g.lineWidth = 1;
+    g.stroke();
+    for (const side of [-1, 1]) screwHead(g, cx + side * rx * 0.82, y + 0.2, 2.1, 0.7);
+  }
+
+  const shieldY = h * 0.704;
+  paintLabCylinder(g, cx - w * 0.135, shieldY, w * 0.27, h * 0.157,
+    '#6d7c82', '#aebcbb', '#46565f');
+  g.fillStyle = '#9aabad';
+  g.beginPath();
+  g.ellipse(cx, shieldY + 5, w * 0.134, 6, 0, 0, Math.PI * 2);
   g.fill();
-  // plain base plinth (no ports — they moved to the top flange)
-  g.fillStyle = panelGrad(g, 26, h - 40, w - 52, 30, '#2b313a', '#454c58', '#181c22');
-  roundRectPath(g, 26, h - 40, w - 52, 30, 5);
+  g.fillStyle = 'rgba(227,235,229,0.18)';
+  g.fillRect(cx - w * 0.12, h * 0.83, w * 0.24, 2);
+  g.fillStyle = panelGrad(g, 18, h - 42, w - 36, 31, '#2c3840', '#4b5b62', '#182127');
+  roundRectPath(g, 18, h - 42, w - 36, 31, 5);
   g.fill();
-  label(g, device, cx, h - 24, 6.5, 'center', true);
+  label(g, device, cx, h - 26, 8, 'center');
 }
 
 function paintSupercomputer(g, device) {

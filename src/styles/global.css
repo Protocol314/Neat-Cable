@@ -86,7 +86,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---- Menu ---------------------------------------------------------------- */
 .menu {
-  justify-content: center;
+  justify-content: safe center;
   text-align: center;
   gap: 12px;
 }
@@ -178,6 +178,10 @@ h1, h2, h3, p { margin: 0; }
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 12px;
 }
+.lvsel__catalog { margin-bottom: 14px; }
+.lvsel__hint { margin-bottom: 14px; }
+.lvsel__section { margin: 0 0 24px; }
+.lvsel__section > h3 { margin: 0 0 8px; font-size: 14px; }
 .level-card {
   text-align: left;
   border: 1px solid var(--line);
@@ -249,20 +253,26 @@ h1, h2, h3, p { margin: 0; }
 .hint-bar {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  top: calc(var(--hud-h) + 8px);
   transform: translateX(-50%);
   z-index: 9;
+  width: max-content;
+  max-width: calc(100% - 20px);
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  line-height: 1.35;
+  text-align: center;
   color: var(--text-dim);
   background: rgba(13, 15, 18, 0.75);
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 6px 14px;
   pointer-events: none;
-  white-space: nowrap;
 }
+.hint-bar__touch { display: none; }
+.hint-bar.hint-bar--lesson .hint-bar__desktop,
+.hint-bar.hint-bar--lesson .hint-bar__touch { display: none; }
+.hint-bar__lesson { color: var(--text); }
 
 .minimap {
   position: absolute;
@@ -295,7 +305,7 @@ h1, h2, h3, p { margin: 0; }
 .loading-veil.gone { opacity: 0; pointer-events: none; }
 
 /* ---- Result --------------------------------------------------------------- */
-.result { justify-content: center; text-align: center; }
+.result { text-align: center; }
 .result__neat {
   font-family: var(--font-mono);
   font-size: clamp(42px, 9vw, 72px);
@@ -319,14 +329,30 @@ h1, h2, h3, p { margin: 0; }
   margin-bottom: 10px;
 }
 .result__card {
-  width: min(720px, 94vw);
+  width: 100%;
+  height: auto;
   border-radius: 12px;
   border: 1px solid var(--line);
   display: block;
-  margin: 12px auto 18px;
+  margin: 0 auto;
 }
 .result__buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.result__toast { min-height: 20px; margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--ok); }
+.result__exports { margin-top: 12px; }
+.result__exports button[hidden] { display: none; }
+.result__note { margin: 6px 0 10px; color: var(--text-dim); font-size: 13px; }
+.result__preview { width: min(100%, 640px); margin-top: 8px; }
+.result__copy-text {
+  width: min(100%, 640px);
+  padding: 8px 10px;
+  margin-top: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: 13px/1.5 var(--font-mono);
+  resize: vertical;
+}
+.result__toast { min-height: 20px; margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); }
 
 /* ---- Settings ------------------------------------------------------------- */
 .settings__list { display: flex; flex-direction: column; gap: 10px; margin: 22px 0; }
@@ -368,13 +394,22 @@ h1, h2, h3, p { margin: 0; }
 .back-row { display: flex; justify-content: flex-start; margin-bottom: 10px; width: 100%; }
 
 /* ---- Responsive ----------------------------------------------------------- */
-@media (max-width: 1024px) {
-  .hud__progress { display: none; }
+@media (max-width: 640px), (pointer: coarse) {
+  .hint-bar__desktop { display: none; }
+  .hint-bar__touch { display: inline; }
 }
 @media (max-width: 640px) {
   .hud { gap: 5px; padding: 0 8px; }
   .hud__sub { display: none; }
   .hud__timer { font-size: 15px; }
+  .hud__progress-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   /* comfortable touch targets (≥42px) without widening the bar */
   .hud .btn--small {
     padding: 4px 9px;
@@ -387,7 +422,6 @@ h1, h2, h3, p { margin: 0; }
     min-height: 42px;
     padding: 0 8px;
   }
-  .hint-bar { display: none; }
   .level-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .screen { padding: 20px 12px 36px; }
 }

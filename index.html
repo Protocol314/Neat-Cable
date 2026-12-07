@@ -5,15 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0d0f12" />
 
-    <!-- Content Security Policy — tuned for zero inline scripts + GA4.
-         (frame-ancestors/report-uri can't be set via <meta>; GitHub Pages
-         cannot send response headers, so this is the strongest available.) -->
+    <!-- Content Security Policy for self-hosted game assets. -->
     <meta http-equiv="Content-Security-Policy" content="
       default-src 'self';
-      script-src 'self' https://www.googletagmanager.com;
+      script-src 'self';
       style-src 'self' 'unsafe-inline';
-      img-src 'self' data: blob: https://*.google-analytics.com https://www.googletagmanager.com https://stats.g.doubleclick.net;
-      connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://stats.g.doubleclick.net;
+      img-src 'self' data: blob:;
+      connect-src 'self';
       font-src 'self';
       object-src 'none';
       base-uri 'self';
@@ -23,7 +21,7 @@
 
     <!-- Primary SEO -->
     <title>Neat-Cable — Server Cable Management Puzzle</title>
-    <meta name="description" content="Untangle the server room. Neat-Cable is a free skeuomorphic cable-management physics puzzle: 50 procedurally generated stages, from a home desk to quantum computers and full server rooms. Pure canvas, no download, no account." />
+    <meta name="description" content="Untangle cables in a free browser physics puzzle with a 12-stage course and a 50-stage archive. Connect equipment from a home desk to a quantum lab, then share your clear time." />
     <meta name="keywords" content="cable management game, physics puzzle, server room game, browser game, untangle puzzle, free web game" />
     <meta name="author" content="JTech-CO" />
     <meta name="robots" content="index, follow" />
@@ -35,7 +33,7 @@
     <meta property="og:site_name" content="Neat-Cable" />
     <meta property="og:url" content="https://jtech-co.github.io/Neat-Cable/" />
     <meta property="og:title" content="Neat-Cable — Server Cable Management Puzzle" />
-    <meta property="og:description" content="Every port has one right cable. Untangle 50 stages of server-room chaos — timed Cleaning runs, zen Plugging sessions, and a spectator View mode." />
+    <meta property="og:description" content="Every port has one right cable. Play the 12-stage course, take on 50 archive stages, and share your clear time." />
     <meta property="og:image" content="https://jtech-co.github.io/Neat-Cable/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -44,7 +42,7 @@
     <!-- Twitter / X card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Neat-Cable — Server Cable Management Puzzle" />
-    <meta name="twitter:description" content="Untangle the server room. 50 stages, real cable physics, zero downloads." />
+    <meta name="twitter:description" content="Untangle cables, beat your best time, and share your NEAT! result. A 12-stage course and 50 archive stages." />
     <meta name="twitter:image" content="https://jtech-co.github.io/Neat-Cable/og.jpg" />
 
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -56,7 +54,7 @@
       "@context": "https://schema.org",
       "@type": "VideoGame",
       "name": "Neat-Cable",
-      "description": "A skeuomorphic server cable management physics puzzle. Re-route tangled cables to the right ports across 50 procedurally generated stages — desks, maker labs, Raspberry Pi farms, electron microscopes, and full server rooms.",
+      "description": "A cable-management physics puzzle with a 12-stage course and a 50-stage archive, from home desks and maker benches to server racks and research labs.",
       "genre": ["Puzzle", "Simulation"],
       "gamePlatform": "Web Browser",
       "applicationCategory": "Game",
@@ -67,15 +65,6 @@
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
     </script>
-
-    <!-- ============================================================ -->
-    <!-- TRACKING CODES SLOT                                          -->
-    <!-- GA4 (G-22R90BEVZT): bootstrap lives in ./init-ga.js so the   -->
-    <!-- CSP above needs no 'unsafe-inline'. It self-disables off the -->
-    <!-- production host. Adding another tracker? Extend script-src / -->
-    <!-- connect-src / img-src in the CSP meta together with it.      -->
-    <!-- ============================================================ -->
-    <script async src="./init-ga.js"></script>
 
     <style>
       /* Critical boot styles only — everything else lives in src/styles/. */
@@ -97,11 +86,9 @@
     <noscript>
       <div style="max-width:640px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.6">
         <h1>Neat-Cable — Server Cable Management Puzzle</h1>
-        <p>Neat-Cable is a free browser puzzle game about untangling server-room cables.
-        Grab either end of a cable and seat it in its one correct port across 50
-        procedurally generated stages — home desks, maker labs, Raspberry Pi farms,
-        electron microscope suites, and entire server rooms with quantum computers
-        and weather supercomputers.</p>
+        <p>Neat-Cable is a free browser puzzle game about untangling cables.
+        Plug each cable into its designated ports across a 12-stage course and
+        a 50-stage archive of desks, maker benches, server racks, and research labs.</p>
         <p>JavaScript is required to play. Please enable JavaScript and reload.</p>
       </div>
     </noscript>

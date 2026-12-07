@@ -1,5 +1,5 @@
 /**
- * LevelSpec manifest — the ONLY hand-authored content in the game.
+ * Deterministic archive and campaign LevelSpecs.
  * Every stage is generated deterministically from these rows by
  * gen/levelGen.js.
  *
@@ -7,9 +7,8 @@
  *   EASY 1–10 cables · MIDDLE 11–20 · HARD 21–30 · INSANE 31–40 ·
  *   WHAT THE 41–100 (4× 41–50, 2× 51–60, 2× 61–70, 1× 88, 1× 100).
  *
- * Uniqueness contract (enforced by validateManifest at import time):
- *   - `seed` / `sceneTemplateId` / `cableCount` / `id` / `title`
- *     are each unique across the entire manifest.
+ * IDs, seeds, templates, and titles are unique. Cable counts are unique
+ * within the archive only, since campaign lessons may revisit a count.
  *
  * @typedef {Object} LevelSpec
  * @property {string} id               e.g. 'hard-07'
@@ -19,14 +18,19 @@
  * @property {number} seed             deterministic RNG seed
  * @property {string} sceneTemplateId  gen/sceneTemplates.js template key
  * @property {number} cableCount
+ * @property {'connect'|'match-labels'|'free-port'} [intro] the skill taught by this stage
+ * @property {number} [recordRevision] record bucket for a materially changed stage
+ * @property {'maker'|'rack'|'research'} [courseGroup] campaign section
+ * @property {string} [courseHint] guidance for the mechanic introduced by this course
+ * @property {0|2|3} [scrambleCycle] length of the authored swap, or zero for loose ends
  */
 
 /** @type {LevelSpec[]} */
 export const LEVELS = [
   // ---- EASY — desk scenes (1–10 cables) -------------------------------------
-  { id: 'easy-01', tier: 'easy', index: 1, title: 'First Boot', seed: 11213, sceneTemplateId: 'desk-solo', cableCount: 1 },
-  { id: 'easy-02', tier: 'easy', index: 2, title: 'Mac Mini Setup', seed: 11987, sceneTemplateId: 'desk-basic', cableCount: 2 },
-  { id: 'easy-03', tier: 'easy', index: 3, title: 'Single Display', seed: 12721, sceneTemplateId: 'desk-single-display', cableCount: 3 },
+  { id: 'easy-01', tier: 'easy', index: 1, title: 'First Boot', seed: 11213, sceneTemplateId: 'desk-solo', cableCount: 1, intro: 'connect' },
+  { id: 'easy-02', tier: 'easy', index: 2, title: 'Match the Labels', seed: 11987, sceneTemplateId: 'desk-basic', cableCount: 2, intro: 'match-labels', recordRevision: 2 },
+  { id: 'easy-03', tier: 'easy', index: 3, title: 'Free the Port', seed: 12721, sceneTemplateId: 'desk-single-display', cableCount: 3, intro: 'free-port', recordRevision: 2 },
   { id: 'easy-04', tier: 'easy', index: 4, title: 'Home Office', seed: 13457, sceneTemplateId: 'desk-office', cableCount: 4 },
   { id: 'easy-05', tier: 'easy', index: 5, title: 'Dual Display', seed: 14197, sceneTemplateId: 'desk-dual-display', cableCount: 5 },
   { id: 'easy-06', tier: 'easy', index: 6, title: 'NAS Corner', seed: 14929, sceneTemplateId: 'desk-nas', cableCount: 6 },
@@ -85,14 +89,30 @@ export const LEVELS = [
   { id: 'the_f-10', tier: 'the_f', index: 10, title: 'What The Actual', seed: 58789, sceneTemplateId: 'wt-actual', cableCount: 100 },
 ];
 
-/** Import-time duplication guard for the uniqueness contract above. */
+/** @type {LevelSpec[]} */
+const COURSE_ADDITIONS = [
+  { id: 'course-04', tier: 'middle', index: 4, title: 'Bench Power', seed: 65111, sceneTemplateId: 'course-bench-power', cableCount: 4, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Power and data plugs have different shapes. Match each end to its port ID.' },
+  { id: 'course-05', tier: 'middle', index: 5, title: 'Board Links', seed: 65233, sceneTemplateId: 'course-board-links', cableCount: 5, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Read the letter for the device, then the port number.' },
+  { id: 'course-06', tier: 'middle', index: 6, title: 'Swap the Pair', seed: 65309, sceneTemplateId: 'course-swap-pair', cableCount: 6, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Two plugs trade places. Unplug one before moving the other.' },
+  { id: 'course-07', tier: 'middle', index: 7, title: 'Maker Handoff', seed: 65413, sceneTemplateId: 'course-maker-handoff', cableCount: 8, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Clear the swapped pair, then finish the bench links.' },
+  { id: 'course-08', tier: 'hard', index: 8, title: 'Rack Service', seed: 65521, sceneTemplateId: 'course-rack-service', cableCount: 8, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Follow the port IDs across the numbered rack modules.' },
+  { id: 'course-09', tier: 'hard', index: 9, title: 'Patch and Power', seed: 65617, sceneTemplateId: 'course-patch-power', cableCount: 10, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Work through one port bank at a time, from data to power.' },
+  { id: 'course-10', tier: 'hard', index: 10, title: 'Rack Uplink', seed: 65701, sceneTemplateId: 'course-rack-uplink', cableCount: 14, courseGroup: 'rack', scrambleCycle: 3, courseHint: 'One loose end is enough to free a three-port cycle.' },
+  { id: 'course-11', tier: 'insane', index: 11, title: 'Beam Alignment', seed: 65809, sceneTemplateId: 'course-beam-alignment', cableCount: 12, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace links between the microscope and its service equipment.' },
+  { id: 'course-12', tier: 'insane', index: 12, title: 'Cryostat Control', seed: 65921, sceneTemplateId: 'course-cryostat-control', cableCount: 18, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Follow the cryostat service ports across equipment groups.' },
+];
+
+/** The campaign revisits the same three introduction entries as the archive. */
+export const COURSE_LEVELS = [...LEVELS.filter((level) => level.intro), ...COURSE_ADDITIONS];
+
+/** Counts remain unique in the archive. Campaign boards can repeat a count. */
 function validateManifest() {
   const seen = { id: new Set(), seed: new Set(), tpl: new Set(), count: new Set(), title: new Set() };
-  for (const l of LEVELS) {
+  for (const l of [...LEVELS, ...COURSE_ADDITIONS]) {
     if (seen.id.has(l.id)) throw new Error(`levels.js: duplicate id ${l.id}`);
     if (seen.seed.has(l.seed)) throw new Error(`levels.js: duplicate seed ${l.seed}`);
     if (seen.tpl.has(l.sceneTemplateId)) throw new Error(`levels.js: duplicate template ${l.sceneTemplateId}`);
-    if (seen.count.has(l.cableCount)) throw new Error(`levels.js: duplicate cableCount ${l.cableCount}`);
+    if (!l.courseGroup && seen.count.has(l.cableCount)) throw new Error(`levels.js: duplicate archive cableCount ${l.cableCount}`);
     if (seen.title.has(l.title)) throw new Error(`levels.js: duplicate title ${l.title}`);
     seen.id.add(l.id); seen.seed.add(l.seed); seen.tpl.add(l.sceneTemplateId);
     seen.count.add(l.cableCount); seen.title.add(l.title);
@@ -105,7 +125,7 @@ validateManifest();
  * @returns {LevelSpec|undefined}
  */
 export function getLevel(id) {
-  return LEVELS.find((l) => l.id === id);
+  return LEVELS.find((l) => l.id === id) ?? COURSE_LEVELS.find((l) => l.id === id);
 }
 
 /**

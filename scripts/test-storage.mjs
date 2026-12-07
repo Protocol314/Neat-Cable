@@ -1,130 +1,168 @@
-/**
- * Storage-corruption regression suite (Node):
- *   node scripts/test-storage.mjs
- *
- * localStorage is user-editable; every case below previously crashed the
- * level select (TypeError on null levels) or silently swallowed a win
- * (property write on a primitive bucket). progress.js must survive ANY
- * stored garbage and preserve whatever valid values exist.
- *
- * Each case imports a fresh module instance via a query-string cache-buster.
- */
+/** localStorage migration, recovery, and multi-tab save regressions. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
-const store = new Map();
-globalThis.localStorage = {
-  getItem: (k) => store.get(k) ?? null,
-  setItem: (k, v) => store.set(k, String(v)),
-  removeItem: (k) => store.delete(k),
-};
+const LEGACY_PROGRESS = 'neatcable.progress.v1';
+const LEGACY_SETTINGS = 'neatcable.settings.v1';
+const PROGRESS = 'neatcable.progress.v2:';
 
-const PROGRESS_KEY = 'neatcable.progress.v1';
-const SETTINGS_KEY = 'neatcable.settings.v1';
+function storage(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  const mock = {
+    beforeWrite: null,
+    get length() { return store.size; },
+    key: (index) => [...store.keys()][index] ?? null,
+    getItem: (key) => store.get(key) ?? null,
+    setItem(key, value) {
+      assert(![LEGACY_PROGRESS, LEGACY_SETTINGS].includes(key), 'legacy storage is read-only');
+      mock.beforeWrite?.(key);
+      store.set(key, String(value));
+    },
+    removeItem(key) {
+      assert(![LEGACY_PROGRESS, LEGACY_SETTINGS].includes(key), 'legacy storage is read-only');
+      store.delete(key);
+    },
+  };
+  globalThis.localStorage = mock;
+  return { mock, store };
+}
 
 let caseId = 0;
-async function fresh() {
-  caseId++;
-  return import(`../src/storage/progress.js?case=${caseId}`);
-}
+const fresh = () => import('../src/storage/progress.js?case=' + (++caseId));
+const legacyProgress = (levels) => JSON.stringify({ v: 1, levels });
 
-let failures = 0;
-function assert(cond, msg) {
-  if (!cond) {
-    failures++;
-    console.error('  FAIL', msg);
+test('malformed legacy levels and mode buckets cannot block a new record', async () => {
+  for (const levels of [null, { 'easy-01': { cleaning: 5 } }]) {
+    storage({ [LEGACY_PROGRESS]: legacyProgress(levels) });
+    const p = await fresh();
+    assert.equal(p.getBest('easy-01', 'cleaning', false), null);
+    assert.equal(p.isCleared('easy-01'), false);
+    assert.equal(p.totalCleared(), 0);
+    assert.equal(p.isTierUnlocked('easy'), true);
+    assert.equal(p.saveBest('easy-01', 'cleaning', false, 12345), true);
+    assert.equal(p.getBest('easy-01', 'cleaning', false), 12345);
   }
-}
+});
 
-// ---- 1. levels: null passes typeof-object checks — must not crash ----------
-{
-  store.clear();
-  store.set(PROGRESS_KEY, JSON.stringify({ v: 1, levels: null }));
+test('migration retains clears and only comparable times, including preview records', async () => {
+  const progress = legacyProgress({
+    'easy-01': { cleaning: { color: 12345, mono: 'junk' }, plugging: [1, 2] },
+    'easy-02': { cleaning: { color: 3000 } },
+    'easy-02@2': { cleaning: { mono: 4000 } },
+    'easy-03': { plugging: { color: true, mono: -5 } },
+    'easy-04': null,
+    'course-04': { cleaning: { color: 2000.3 } },
+    unknown: { cleaning: { color: 10 } },
+  });
+  const { store } = storage({ [LEGACY_PROGRESS]: progress });
   const p = await fresh();
-  assert(p.getBest('easy-01', 'cleaning', false) === null, 'null-levels: getBest returns null');
-  assert(p.isCleared('easy-01') === false, 'null-levels: isCleared false');
-  assert(p.totalCleared() === 0, 'null-levels: totalCleared 0');
-  assert(p.isTierUnlocked('easy') === true, 'null-levels: easy unlocked');
-  console.log('ok  levels:null survives');
-}
+  assert.equal(p.getBest('easy-01', 'cleaning', false), null);
+  assert.equal(p.isCourseCleared('easy-01'), true);
+  assert.equal(p.isClearedBucket('easy-01', 'cleaning', true), false);
+  assert.equal(p.getBest('easy-02', 'cleaning', false), null);
+  assert.equal(p.getBest('easy-02', 'cleaning', true), 4000);
+  assert.equal(p.isClearedBucket('easy-03', 'plugging', false), true);
+  assert.equal(p.isCourseCleared('easy-03'), false);
+  assert.equal(p.isClearedBucket('easy-03', 'plugging', true), false);
+  assert.equal(p.isCleared('easy-04'), false);
+  assert.equal(p.getBest('course-04', 'cleaning', false), 2000);
+  assert.equal(p.isCleared('unknown'), false);
+  assert.equal(store.get(LEGACY_PROGRESS), progress);
 
-// ---- 2. primitive bucket — saveBest must repair the slot, not throw ---------
-{
-  store.clear();
-  store.set(PROGRESS_KEY, JSON.stringify({ v: 1, levels: { 'easy-01': { cleaning: 5 } } }));
+  p.saveBest('course-04', 'cleaning', false, 1500);
+  const again = await fresh();
+  assert.equal(again.getBest('course-04', 'cleaning', false), 1500);
+  assert(![...store.keys()].some(key => key.startsWith(PROGRESS) && key.endsWith('course-04:cleaning:color:2000')));
+});
+
+test('invalid storage and settings values are repaired without editing v1', async () => {
+  storage({ [LEGACY_PROGRESS]: '{{{not json', [LEGACY_SETTINGS]: '[[[' });
   const p = await fresh();
-  const rec = p.saveBest('easy-01', 'cleaning', false, 12345);
-  assert(rec === true, 'primitive bucket: first save is a record');
-  assert(p.getBest('easy-01', 'cleaning', false) === 12345, 'primitive bucket: value persisted');
-  assert(p.isCleared('easy-01') === true, 'primitive bucket: now cleared');
-  console.log('ok  primitive bucket repaired by saveBest');
-}
+  assert.equal(p.totalCleared(), 0);
+  assert.deepEqual(p.getSettings(), { sound: true, labels: true, tags: true });
 
-// ---- 3. mixed garbage — valid entries preserved, junk dropped ----------------
-{
-  store.clear();
-  store.set(PROGRESS_KEY, JSON.stringify({
-    v: 1,
-    levels: {
-      'easy-01': { cleaning: { color: 12345, mono: 'junk' }, plugging: [1, 2] },
-      'easy-02': 'trash',
-      'easy-03': { plugging: { color: true, mono: -5 } },
-      'easy-04': null,
-    },
-  }));
+  const legacy = JSON.stringify({ sound: 'yes', labels: false, tags: 0 });
+  const { store } = storage({ [LEGACY_SETTINGS]: legacy });
+  const q = await fresh();
+  assert.deepEqual(q.getSettings(), { sound: true, labels: false, tags: true });
+  assert.deepEqual(q.updateSettings({ sound: false, labels: 'junk', extra: false }), {
+    sound: false, labels: false, tags: true,
+  });
+  assert.equal(store.get(LEGACY_SETTINGS), legacy);
+  assert.deepEqual((await fresh()).getSettings(), { sound: false, labels: false, tags: true });
+});
+
+test('reset stays reset on reload even when legacy progress still exists', async () => {
+  const legacy = legacyProgress({ 'easy-01': { cleaning: { color: 30 } } });
+  const { store } = storage({ [LEGACY_PROGRESS]: legacy });
   const p = await fresh();
-  assert(p.getBest('easy-01', 'cleaning', false) === 12345, 'mixed: valid time preserved');
-  assert(p.getBest('easy-01', 'cleaning', true) === null, 'mixed: junk mono dropped');
-  assert(p.isCleared('easy-02') === false, 'mixed: string level dropped');
-  assert(p.isClearedBucket('easy-03', 'plugging', false) === true, 'mixed: true clear preserved');
-  assert(p.getBest('easy-03', 'plugging', true) === null, 'mixed: negative time dropped');
-  assert(p.isCleared('easy-04') === false, 'mixed: null level dropped');
-  console.log('ok  mixed garbage sanitized, valid values kept');
-}
-
-// ---- 4. settings garbage — booleans coerce to defaults ------------------------
-{
-  store.clear();
-  store.set(SETTINGS_KEY, JSON.stringify('banana'));
-  let p = await fresh();
-  let s = p.getSettings();
-  assert(s.sound === true && s.labels === true && s.tags === true, 'settings: string payload → defaults');
-
-  store.set(SETTINGS_KEY, JSON.stringify({ sound: 'yes', labels: false, tags: 0 }));
-  p = await fresh();
-  s = p.getSettings();
-  assert(s.sound === true, 'settings: non-boolean sound → default');
-  assert(s.labels === false, 'settings: valid boolean respected');
-  assert(s.tags === true, 'settings: non-boolean tags → default');
-  console.log('ok  settings coercion');
-}
-
-// ---- 5. unparseable JSON — clean defaults -------------------------------------
-{
-  store.clear();
-  store.set(PROGRESS_KEY, '{{{not json');
-  store.set(SETTINGS_KEY, '[[[');
-  const p = await fresh();
-  assert(p.totalCleared() === 0, 'broken JSON: empty progress');
-  assert(p.getSettings().sound === true, 'broken JSON: default settings');
-  console.log('ok  unparseable JSON falls back');
-}
-
-// ---- 6. round-trip: writes survive a fresh load --------------------------------
-{
-  store.clear();
-  let p = await fresh();
   p.saveBest('easy-05', 'cleaning', true, 61000);
   p.markCleared('easy-05', 'plugging', false);
-  p = await fresh();
-  assert(p.getBest('easy-05', 'cleaning', true) === 61000, 'roundtrip: timed best persisted');
-  assert(p.isClearedBucket('easy-05', 'plugging', false) === true, 'roundtrip: untimed clear persisted');
-  assert(p.getBest('easy-05', 'plugging', false) === null, 'roundtrip: untimed clear is not a time');
-  p.resetAllProgress();
-  assert(p.totalCleared() === 0, 'roundtrip: reset clears');
-  console.log('ok  write/read round-trip');
-}
+  const second = await fresh();
+  assert.equal(second.getBest('easy-05', 'cleaning', true), 61000);
+  assert.equal(second.isClearedBucket('easy-05', 'plugging', false), true);
+  assert.equal(second.getBest('easy-05', 'plugging', false), null);
+  second.resetAllProgress();
+  assert.equal(p.totalCleared(), 0);
+  assert.equal((await fresh()).totalCleared(), 0);
+  assert.equal(store.get(LEGACY_PROGRESS), legacy);
+});
 
-if (failures) {
-  console.error(`\n${failures} failure(s)`);
-  process.exit(1);
-}
-console.log('\nAll storage-corruption tests passed.');
+test('two tabs writing before either has observed the other keep both records', async () => {
+  const { mock } = storage();
+  const first = await fresh();
+  const second = await fresh();
+  mock.beforeWrite = (key) => {
+    if (!key.endsWith('easy-01:cleaning:color:1600')) return;
+    mock.beforeWrite = null;
+    assert.equal(second.saveBest('easy-02', 'cleaning', false, 800), true);
+  };
+  assert.equal(first.saveBest('easy-01', 'cleaning', false, 1600), true);
+  assert.equal(second.getBest('easy-01', 'cleaning', false), 1600);
+  assert.equal(first.getBest('easy-02', 'cleaning', false), 800);
+});
+
+test('overlapping writes to the same record bucket keep the faster time in either order', async () => {
+  for (const [outer, inner] of [[1600, 700], [700, 1600]]) {
+    const { mock } = storage();
+    const first = await fresh();
+    const second = await fresh();
+    mock.beforeWrite = (key) => {
+      if (!key.endsWith('easy-01:cleaning:color:' + outer)) return;
+      mock.beforeWrite = null;
+      assert.equal(second.saveBest('easy-01', 'cleaning', false, inner), true);
+    };
+    assert.equal(first.saveBest('easy-01', 'cleaning', false, outer), outer < inner);
+    assert.equal(first.getBest('easy-01', 'cleaning', false), 700);
+    assert.equal(second.getBest('easy-01', 'cleaning', false), 700);
+    assert.equal(second.getBest('easy-01', 'cleaning', true), null);
+  }
+});
+
+test('a reset during a save isolates the old generation', async () => {
+  const { mock } = storage();
+  const first = await fresh();
+  const second = await fresh();
+  mock.beforeWrite = (key) => {
+    if (!key.endsWith('easy-01:cleaning:color:950')) return;
+    mock.beforeWrite = null;
+    second.resetAllProgress();
+  };
+  assert.equal(first.saveBest('easy-01', 'cleaning', false, 950), false);
+  assert.equal((await fresh()).getBest('easy-01', 'cleaning', false), null);
+  assert.equal(second.getBest('easy-01', 'cleaning', false), null);
+});
+
+test('a storage write failure falls back to in-memory records and reports that status', async () => {
+  const { mock } = storage();
+  const p = await fresh();
+  mock.beforeWrite = () => { throw new Error('quota reached'); };
+
+  assert.equal(p.saveBest('easy-01', 'cleaning', false, 950), true);
+  assert.equal(p.getBest('easy-01', 'cleaning', false), 950);
+  assert.equal(p.isProgressPersistent(), false);
+  assert.equal(p.isCourseCleared('easy-01'), true);
+  p.resetAllProgress();
+  assert.equal(p.isCourseCleared('easy-01'), false);
+  assert.equal(p.isProgressPersistent(), false);
+});

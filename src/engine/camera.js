@@ -44,6 +44,23 @@ export function createCamera() {
     },
 
     /**
+     * Frame an interaction area inside the free space between the HUD and
+     * play controls. fitWorld sets the zoom-out limit for the whole scene.
+     * @param {{x:number, y:number, w:number, h:number}} region
+     * @param {{left?:number, right?:number, top?:number, bottom?:number, maxZoom?:number}} [insets]
+     */
+    fitRegion(region, { left = 56, right = 56, top = 104, bottom = 72, maxZoom = 1.75 } = {}) {
+      const availableW = Math.max(1, cam.vw - left - right);
+      const availableH = Math.max(1, cam.vh - top - bottom);
+      const fit = Math.min(availableW / Math.max(1, region.w), availableH / Math.max(1, region.h));
+      cam.zoom = Math.max(cam.minZoom, Math.min(fit, maxZoom, cam.maxZoom));
+      cam.x = region.x + region.w / 2 + (right - left) / (2 * cam.zoom);
+      cam.y = region.y + region.h / 2 + (bottom - top) / (2 * cam.zoom);
+      cam.clamp();
+      cam.rev++;
+    },
+
+    /**
      * @param {number} sx @param {number} sy screen CSS px
      * @returns {{x:number, y:number}} world coords
      */

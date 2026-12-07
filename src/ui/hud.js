@@ -1,4 +1,3 @@
-import { TIER_PARAMS } from '../config/tiers.js';
 import { MODES } from '../game/modes.js';
 
 /**
@@ -11,18 +10,16 @@ import { MODES } from '../game/modes.js';
  * @param {HTMLElement} host
  * @param {{
  *   spec: import('../config/levels.js').LevelSpec,
- *   mode: 'cleaning'|'plugging',
+ *   mode: 'cleaning'|'plugging'|'practice'|'view',
+ *   stageLabel: string,
  *   onMenu: () => void,
  *   onReset: () => void,
  *   onToggleMono: () => void,
  * }} opts
  */
-export function createHUD(host, { spec, mode, onMenu, onReset, onToggleMono }) {
+export function createHUD(host, { spec, mode, stageLabel, onMenu, onReset, onToggleMono }) {
   const hud = document.createElement('div');
   hud.className = 'hud';
-
-  const tierLabel = TIER_PARAMS[spec.tier].label.toUpperCase();
-  const idx = String(spec.index).padStart(2, '0');
 
   const menuBtn = mkBtn('MENU', onMenu);
   const resetBtn = mkBtn('RESET', onReset);
@@ -34,7 +31,7 @@ export function createHUD(host, { spec, mode, onMenu, onReset, onToggleMono }) {
   lvEl.textContent = spec.title;
   const subEl = document.createElement('div');
   subEl.className = 'hud__sub';
-  subEl.textContent = `${tierLabel} ${idx} · ${MODES[mode].label}`;
+  subEl.textContent = `${stageLabel} · ${MODES[mode].label}`;
   title.append(lvEl, subEl);
 
   const monoBtn = document.createElement('button');
@@ -45,14 +42,21 @@ export function createHUD(host, { spec, mode, onMenu, onReset, onToggleMono }) {
 
   const progress = document.createElement('span');
   progress.className = 'hud__progress';
-  progress.textContent = '0/0 LINKED';
+  progress.setAttribute('role', 'status');
+  progress.setAttribute('aria-atomic', 'true');
+  const linkedCount = document.createElement('span');
+  linkedCount.textContent = '0/0';
+  const linkedLabel = document.createElement('span');
+  linkedLabel.className = 'hud__progress-label';
+  linkedLabel.textContent = ' LINKED';
+  progress.append(linkedCount, linkedLabel);
 
   const timer = document.createElement('span');
   timer.className = 'hud__timer timer';
   if (MODES[mode].timed) {
     timer.textContent = '00:00.0';
   } else {
-    timer.textContent = mode === 'view' ? 'VIEW' : 'UNTIMED';
+    timer.textContent = mode === 'view' ? 'VIEW' : mode === 'practice' ? 'PRACTICE' : 'UNTIMED';
     timer.style.color = 'var(--text-dim)';
     timer.style.fontSize = '12px';
     timer.style.letterSpacing = '0.12em';
@@ -63,9 +67,22 @@ export function createHUD(host, { spec, mode, onMenu, onReset, onToggleMono }) {
 
   const hint = document.createElement('div');
   hint.className = 'hint-bar';
-  hint.textContent = MODES[mode].playable
-    ? 'DRAG CONNECTOR · WHEEL ZOOM · DRAG EMPTY OR SPACE = PAN · R = RESET'
-    : 'SPECTATOR MODE · WHEEL ZOOM · DRAG = PAN';
+  const desktopHint = document.createElement('span');
+  desktopHint.className = 'hint-bar__desktop';
+  desktopHint.textContent = MODES[mode].playable
+    ? 'Drag to connect, or select an end then a port · Scroll to zoom'
+    : 'Drag to pan · Scroll to zoom';
+  const touchHint = document.createElement('span');
+  touchHint.className = 'hint-bar__touch';
+  touchHint.textContent = MODES[mode].playable
+    ? 'Drag to a port, or tap the end then the port · Pinch to zoom'
+    : 'Drag to pan · Pinch to zoom';
+  hint.append(desktopHint, touchHint);
+  const lessonHint = document.createElement('span');
+  lessonHint.className = 'hint-bar__lesson';
+  lessonHint.setAttribute('aria-live', 'polite');
+  lessonHint.hidden = true;
+  hint.appendChild(lessonHint);
   host.appendChild(hint);
 
   return {
@@ -77,7 +94,14 @@ export function createHUD(host, { spec, mode, onMenu, onReset, onToggleMono }) {
     },
     /** @param {{seated: number, total: number}} ws */
     setProgress(ws) {
-      progress.textContent = `${ws.seated}/${ws.total} LINKED`;
+      const count = `${ws.seated}/${ws.total}`;
+      if (linkedCount.textContent !== count) linkedCount.textContent = count;
+    },
+    setLesson(text) {
+      if (lessonHint.textContent === text) return;
+      lessonHint.hidden = false;
+      lessonHint.textContent = text;
+      hint.classList.add('hint-bar--lesson');
     },
     /** @param {boolean} on */
     setMono(on) {

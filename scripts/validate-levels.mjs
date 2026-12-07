@@ -2,7 +2,7 @@
  * Manifest + generator smoke test (runs in Node — the gen chain is DOM-free).
  *   node scripts/validate-levels.mjs
  *
- * Verifies, for all 50 LevelSpecs × both modes:
+ * Verifies the archived levels and the release course in both modes:
  *   - template capacity: generated cable count === spec.cableCount
  *   - realism: a cable's two ports NEVER share a device; power pairs are
  *     strictly PDU ↔ device; directional types pair src ↔ sink
@@ -12,7 +12,7 @@
  *   - determinism: two generations produce identical topology fingerprints
  *   - ports/particles stay inside world bounds
  */
-import { LEVELS } from '../src/config/levels.js';
+import { COURSE_LEVELS, LEVELS } from '../src/config/levels.js';
 import { levelGen } from '../src/gen/levelGen.js';
 
 const DIRECTIONAL = new Set(['hdmi', 'displayport', 'usb_c', 'usb_a']);
@@ -29,7 +29,8 @@ function fingerprint(level) {
     .join('|');
 }
 
-for (const spec of LEVELS) {
+const stages = new Map([...LEVELS, ...COURSE_LEVELS].map((spec) => [spec.id, spec]));
+for (const spec of stages.values()) {
   for (const mode of ['cleaning', 'plugging']) {
     const a = levelGen(spec, mode, false);
     const b = levelGen(spec, mode, false);
@@ -100,4 +101,4 @@ if (failures) {
   console.error(`\n${failures} failure(s)`);
   process.exit(1);
 }
-console.log(`\nAll ${LEVELS.length} levels × 2 modes validated.`);
+console.log(`\nAll ${stages.size} distinct levels × 2 modes validated.`);

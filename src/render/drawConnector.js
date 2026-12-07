@@ -72,7 +72,7 @@ function housingSprite(type, color, seated, locked, lifted) {
  *   x: number, y: number, angle?: number,
  *   color: string, mono?: boolean,
  *   seated?: boolean, locked?: boolean, lifted?: boolean, hover?: boolean,
- *   tag?: string|null, zoom?: number,
+ *   tag?: string|null, zoom?: number, readableTag?: boolean,
  * }} o
  */
 export function drawConnector(ctx, o) {
@@ -206,19 +206,21 @@ function shade0(color, f) {
 /** Destination tag flag: the pending port label(s) riding near the connector. */
 function drawTag(ctx, o, spec) {
   const angle = o.angle ?? Math.PI / 2;
-  const dist = spec.housing.h + 13;
+  const zoom = o.zoom ?? 1;
+  const k = o.readableTag ? Math.max(1, 12 / (8.5 * zoom)) : 1;
+  const dist = spec.housing.h + 13 * k;
   const tx = o.x + Math.cos(angle) * dist;
   const ty = o.y + Math.sin(angle) * dist;
-  const w = o.tag.length * 6.2 + 9, h = 13;
-  roundRectPath(ctx, tx - w / 2, ty - h / 2, w, h, 3);
+  const w = (o.tag.length * 6.2 + 9) * k, h = 13 * k;
+  roundRectPath(ctx, tx - w / 2, ty - h / 2, w, h, 3 * k);
   ctx.fillStyle = 'rgba(13,15,18,0.9)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(230,161,60,0.65)';
-  ctx.lineWidth = 1;
+  ctx.lineWidth = k;
   ctx.stroke();
   ctx.fillStyle = '#e6a13c';
-  ctx.font = `600 8.5px ${MONO_FONT}`;
+  ctx.font = `600 ${8.5 * k}px ${MONO_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(o.tag, tx, ty + 0.5);
+  ctx.fillText(o.tag, tx, ty + 0.5 * k);
 }

@@ -1,9 +1,9 @@
 import { navigate } from '../router.js';
 import { session } from '../../game/store.js';
-import { LEVELS, levelsForTier } from '../../config/levels.js';
+import { COURSE_LEVELS, getLevel, levelsForTier } from '../../config/levels.js';
 import { TIER_ORDER, TIER_PARAMS, UNLOCK_THRESHOLD, previousTier } from '../../config/tiers.js';
 import { MODES, SELECT_MODES } from '../../game/modes.js';
-import { getBest, isCleared, isClearedBucket, isTierUnlocked, clearedCountInTier } from '../../storage/progress.js';
+import { getBest, isCleared, isClearedBucket, isCourseCleared, isTierUnlocked, clearedCountInTier } from '../../storage/progress.js';
 import { formatMs } from '../../game/timer.js';
 import { sfx } from '../../audio/sfx.js';
 
@@ -13,11 +13,19 @@ import { sfx } from '../../audio/sfx.js';
  */
 
 // UI selection survives back-navigation within the session
-const ui = { tier: 'easy', mode: 'cleaning', mono: false };
+const ui = { catalog: 'course', tier: 'easy', mode: 'cleaning', mono: false };
+const courseGroups = {
+  desk: 'Desk setup',
+  maker: 'Maker bench',
+  rack: 'Server rack',
+  research: 'Research lab',
+};
+const challengeIds = ['hard-10', 'the_f-10'];
 
 /** @param {HTMLElement} root */
-export function mount(root) {
+export function mount(root, params = {}) {
   ui.mono = !!session.get().monochrome;
+  if (params.catalog === 'course' || params.catalog === 'archive') ui.catalog = params.catalog;
 
   const screen = document.createElement('div');
   screen.className = 'screen';
@@ -31,7 +39,7 @@ export function mount(root) {
 }
 
 function render(inner) {
-  inner.innerHTML = '';
+  inner.replaceChildren();
 
   // top row: back + heading + toggles
   const top = document.createElement('div');
@@ -67,6 +75,31 @@ function render(inner) {
   top.append(left, modes);
   inner.appendChild(top);
 
+  const catalog = segControl(
+    [{ id: 'course', label: 'COURSE' }, { id: 'archive', label: 'ARCHIVE' }],
+    ui.catalog,
+    (id) => {
+      ui.catalog = id;
+      render(inner);
+      inner.querySelector('.lvsel__catalog button[aria-pressed="true"]')?.focus({ preventScroll: true });
+    },
+  );
+  catalog.classList.add('lvsel__catalog');
+  inner.appendChild(catalog);
+
+  const hint = document.createElement('p');
+  hint.className = 'tier-label lvsel__hint';
+  hint.textContent = MODES[ui.mode].hint;
+  if (ui.catalog === 'course') {
+    inner.appendChild(hint);
+    for (const [id, label] of Object.entries(courseGroups)) {
+      const stages = COURSE_LEVELS.filter((spec) => (spec.courseGroup || 'desk') === id);
+      if (stages.length) appendSection(inner, label, stages, true);
+    }
+    appendSection(inner, 'Archive challenges', challengeIds.map(getLevel));
+    return;
+  }
+
   // tier tabs — View mode spectates everything, locks don't apply
   const viewMode = ui.mode === 'view';
   const tabs = document.createElement('div');
@@ -76,6 +109,7 @@ function render(inner) {
     const b = document.createElement('button');
     b.textContent = TIER_PARAMS[tier].label;
     b.classList.toggle('on', ui.tier === tier);
+    b.setAttribute('aria-pressed', String(ui.tier === tier));
     b.classList.toggle('locked', !unlocked);
     b.addEventListener('click', () => {
       sfx('ui');
@@ -86,11 +120,6 @@ function render(inner) {
   }
   inner.appendChild(tabs);
 
-  // mode hint
-  const hint = document.createElement('p');
-  hint.className = 'tier-label';
-  hint.style.marginBottom = '14px';
-  hint.textContent = MODES[ui.mode].hint;
   inner.appendChild(hint);
 
   // lock note or grid (View mode never locks)
@@ -111,10 +140,22 @@ function render(inner) {
   inner.appendChild(grid);
 }
 
-function levelCard(spec) {
+function appendSection(inner, title, levels, course = false) {
+  const section = document.createElement('section');
+  section.className = 'lvsel__section';
+  const heading = document.createElement('h3');
+  heading.textContent = title;
+  const grid = document.createElement('div');
+  grid.className = 'level-grid';
+  for (const level of levels) grid.appendChild(levelCard(level, course));
+  section.append(heading, grid);
+  inner.appendChild(section);
+}
+
+function levelCard(spec, course = false) {
   const card = document.createElement('button');
   card.className = 'level-card';
-  const cleared = isCleared(spec.id);
+  const cleared = course ? isCourseCleared(spec.id) : isCleared(spec.id);
   if (cleared) card.classList.add('level-card--done');
 
   const idx = document.createElement('span');
@@ -150,7 +191,7 @@ function levelCard(spec) {
   card.addEventListener('click', () => {
     sfx('ui');
     session.set({ monochrome: ui.mono });
-    navigate('play', { levelId: spec.id, mode: ui.mode });
+    navigate('play', { levelId: spec.id, mode: ui.mode, course, catalog: ui.catalog });
   });
   return card;
 }
@@ -162,6 +203,7 @@ function segControl(options, active, onPick) {
     const b = document.createElement('button');
     b.textContent = o.label;
     b.classList.toggle('on', o.id === active);
+    b.setAttribute('aria-pressed', String(o.id === active));
     b.addEventListener('click', () => {
       sfx('ui');
       onPick(o.id);
