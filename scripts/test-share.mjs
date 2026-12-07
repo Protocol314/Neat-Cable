@@ -3,7 +3,7 @@ import test from 'node:test';
 import { canShareImage, copyResultText, downloadBlob, getPlayUrl, shareImage } from '../src/share/share.js';
 
 const png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
-const publicUrl = 'https://protocol314.github.io/Neat-Cable/';
+const publicUrl = 'https://neat-cable.jtech-co.workers.dev/';
 
 class BrowserFile extends Blob {
   constructor(parts, name, options) {

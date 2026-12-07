@@ -1,4 +1,4 @@
-const PUBLIC_PLAY_URL = 'https://protocol314.github.io/Neat-Cable/';
+const PUBLIC_PLAY_URL = 'https://neat-cable.jtech-co.workers.dev/';
 const PNG = 'image/png';
 
 /**

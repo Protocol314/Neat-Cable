@@ -5,13 +5,16 @@ const dist = new URL('../dist/', import.meta.url);
 const assetDir = new URL('assets/', dist);
 const index = readFileSync(new URL('index.html', dist), 'utf8');
 const entry = index.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="(\.\/assets\/[^"]+\.js)"/i)?.[1];
-assert(entry && existsSync(new URL(entry, dist)), 'the HTML must load a bundled entry relative to the Pages path');
+assert(entry && existsSync(new URL(entry, dist)), 'the HTML must load a bundled entry from a relative path');
 assert.match(index, /script-src 'self';/);
 assert.match(index, /connect-src 'self';/);
 
-for (const name of ['404.html', 'favicon.svg', 'og.jpg', 'robots.txt', 'sitemap.xml', 'site.webmanifest']) {
+for (const name of ['404.html', 'favicon.svg', 'og.jpg', 'robots.txt', 'sitemap.xml', 'site.webmanifest', '_headers']) {
   assert(existsSync(new URL(name, dist)), 'missing public asset: ' + name);
 }
+const headers = readFileSync(new URL('_headers', dist), 'utf8');
+assert.match(headers, /Content-Security-Policy:[^\n]+frame-ancestors 'none'/);
+assert.match(headers, /X-Content-Type-Options: nosniff/);
 for (const name of ['init-ga.js', '.env', '.git', 'src', 'package.json']) {
   assert(!existsSync(new URL(name, dist)), 'unexpected public file: ' + name);
 }
@@ -27,4 +30,4 @@ for (const asset of readdirSync(assetDir)) {
     assert(!tracker.test(readFileSync(new URL(asset, assetDir), 'utf8')), 'analytics reference in ' + asset);
   }
 }
-console.log('Verified Pages-relative entry, public assets, CSP, orientation, and no analytics in dist.');
+console.log('Verified the relative entry, public assets, Workers headers, CSP, orientation, and no analytics in dist.');

@@ -5,7 +5,7 @@
 
 **서버 케이블 정리 물리 퍼즐.** 난장판이 된 서버실을 정리하세요 — 모든 포트에는 정확히 하나의 올바른 케이블이 있습니다. 혼돈을 질서로 바꾸고, 완성된 "NEAT!" 장면을 이미지로 공유하세요.
 
-웹 공개는 Cloudflare Workers에서 진행할 예정입니다. 공개 주소가 확정되기 전에는 [로컬에서 실행](#실행-방법)할 수 있습니다.
+**[브라우저에서 Neat-Cable 플레이](https://neat-cable.jtech-co.workers.dev/)** · [로컬에서 실행](#실행-방법)
 
 ![Neat-Cable 게임 미리보기](public/og.jpg)
 
@@ -88,8 +88,8 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 
 `vite build`가 완전 정적인 `dist/` 폴더를 생성합니다. `vite.config.js`에 `base: './'`가 설정되어 있어 **어떤 오리진·서브패스**에도 설정 변경 없이 배포할 수 있습니다:
 
-- **Cloudflare Workers** — `npm run build`로 빌드하고 `dist/`를 Wrangler의 정적 에셋 디렉터리로 사용합니다. [Workers 정적 에셋 문서](https://developers.cloudflare.com/workers/static-assets/)
-- **GitHub Actions** — `.github/workflows/deploy.yml`은 `main` 푸시와 `main`을 대상으로 하는 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 실행합니다.
+- **Cloudflare Workers** — `wrangler.jsonc`를 사용해 검증된 `dist/` 번들을 공개합니다. `npm run build`, `node scripts/validate-dist.mjs`를 실행한 뒤, 인증된 Wrangler 환경에서 `npx wrangler@4.151.2 deploy`를 실행합니다. [Workers 정적 에셋 문서](https://developers.cloudflare.com/workers/static-assets/)
+- **GitHub Actions** — `.github/workflows/ci.yml`은 `main` 푸시와 `main`을 대상으로 하는 풀 리퀘스트에서 테스트·빌드·`dist/` 검증을 실행합니다.
 - **임의의 정적 파일 서버** — `dist/`를 복사해서 서빙하면 끝.
 
 게임은 같은 출처에서 리소스를 요청하고 시스템 폰트를 사용합니다. 배포판의 Content Security Policy는 같은 출처의 스크립트와 연결을 허용합니다. Vite 개발 서버는 핫 리로드에 필요한 WebSocket 연결을 별도로 허용합니다.
@@ -97,6 +97,8 @@ npm run preview    # 프로덕션 빌드 로컬 서빙
 ### 진행도와 공유
 
 진행도, 최고기록, 설정은 현재 사이트의 브라우저 저장소에 보관됩니다. 이전 저장소의 호환 가능한 클리어·기록·설정을 가져올 때 원래 값은 보존합니다. **Settings → Reset**은 현재 버전의 진행도를 초기화하고 환경설정은 유지합니다. 게임은 계정, 광고 쿠키, 분석 스크립트를 사용하지 않습니다.
+
+Cloudflare가 게임을 호스팅하고 페이지 제공에 필요한 네트워크 요청을 처리합니다. [Cloudflare 개인정보 처리 안내](https://www.cloudflare.com/privacypolicy/)
 
 결과 카드는 기기에서 생성합니다. **Save PNG**로 카드를 저장하거나 **Copy Result & Link**로 기록과 공개 플레이 링크를 복사할 수 있습니다. 지원 브라우저에서 **Share Image**를 누르면 시스템 공유창이 열리며, 여기서 선택한 앱으로 결과를 전달합니다.
 

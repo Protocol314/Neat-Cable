@@ -5,7 +5,7 @@
 
 **A Game About Organizing Complex Wiring 🔌** Untangle an absurdly messy server room in this physics puzzle. Every port has exactly one right cable. Put the cables in order and share your "NEAT!" result.
 
-The public game is planned for Cloudflare Workers. [Run the game locally](#running-it) while the public address is being confirmed.
+**[Play Neat-Cable in your browser](https://neat-cable.jtech-co.workers.dev/)** · [Run locally](#running-it)
 
 ![Neat-Cable game preview](public/og.jpg)
 
@@ -92,8 +92,8 @@ npm run preview    # serve the production build locally
 
 `vite build` emits a fully static `dist/` folder. `base: './'` is preset in `vite.config.js`, so the bundle is relocatable to any origin **or sub-path** with no config changes:
 
-- **Cloudflare Workers** — build with `npm run build` and use `dist/` as the Wrangler static assets directory. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
-- **GitHub Actions** — `.github/workflows/deploy.yml` runs tests, the build and a `dist/` check on pushes to `main` and on pull requests targeting it.
+- **Cloudflare Workers** — use `wrangler.jsonc` to publish the verified `dist/` bundle. Run `npm run build`, `node scripts/validate-dist.mjs`, then `npx wrangler@4.151.2 deploy` from an authenticated Wrangler session. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+- **GitHub Actions** — `.github/workflows/ci.yml` runs tests, the build and a `dist/` check on pushes to `main` and on pull requests targeting it.
 - **Any static file server** — copy `dist/` and serve it. Nothing else is needed.
 
 The game serves its assets from the same origin and uses system fonts. The production page's Content Security Policy permits scripts and connections from that origin. Vite's development server separately allows WebSocket connections for hot reload.
@@ -101,6 +101,8 @@ The game serves its assets from the same origin and uses system fonts. The produ
 ### Progress and sharing
 
 The game keeps progress, best times, and settings in the browser on the current site. It imports compatible clears, records, and preferences from the older storage format without editing it. **Settings → Reset** clears the current version's progress and keeps preferences. The game uses no account, advertising cookies, or analytics scripts.
+
+Cloudflare serves the game and handles the network requests needed to deliver it. [Cloudflare privacy information](https://www.cloudflare.com/privacypolicy/)
 
 The result card is created on the device. **Save PNG** downloads the card, **Copy Result & Link** copies the result text and public game link, and **Share Image** opens the system share sheet on supported browsers. Choosing a destination in that sheet transfers the result to that app.
 

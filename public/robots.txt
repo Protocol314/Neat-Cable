@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://protocol314.github.io/Neat-Cable/sitemap.xml
+Sitemap: https://neat-cable.jtech-co.workers.dev/sitemap.xml
