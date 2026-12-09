@@ -47,6 +47,8 @@ Reading a dense wall is part of the game, so the renderer helps:
 - Hovering or holding a connector **highlights the whole cable** and outlines the port(s) it still needs.
 - The snap candidate shows a **zoomed label readout**; loose connectors carry destination tag flags.
 
+From the main menu, open **SETTINGS → Cable Color** to switch between **COLOR** and **MONO**. The game remembers your choice after a page reload.
+
 An optional **Monochrome** palette removes all color cues for a much harder run · tracked as a separate best-time bucket and stamped on the result card.
 
 ### The 24-stage course
