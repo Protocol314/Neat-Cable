@@ -5,6 +5,7 @@ import { test } from 'node:test';
 const LEGACY_PROGRESS = 'neatcable.progress.v1';
 const LEGACY_SETTINGS = 'neatcable.settings.v1';
 const PROGRESS = 'neatcable.progress.v2:';
+const SETTINGS = 'neatcable.settings.v2:';
 
 function storage(initial = {}) {
   const store = new Map(Object.entries(initial));
@@ -76,20 +77,34 @@ test('migration retains clears and only comparable times, including preview reco
 });
 
 test('invalid storage and settings values are repaired without editing v1', async () => {
+  // vsf-ignore Intentionally malformed JSON for the storage parser.
   storage({ [LEGACY_PROGRESS]: '{{{not json', [LEGACY_SETTINGS]: '[[[' });
   const p = await fresh();
   assert.equal(p.totalCleared(), 0);
-  assert.deepEqual(p.getSettings(), { sound: true, labels: true, tags: true });
+  assert.deepEqual(p.getSettings(), { sound: true, labels: true, tags: true, monochrome: false });
 
   const legacy = JSON.stringify({ sound: 'yes', labels: false, tags: 0 });
   const { store } = storage({ [LEGACY_SETTINGS]: legacy });
   const q = await fresh();
-  assert.deepEqual(q.getSettings(), { sound: true, labels: false, tags: true });
+  assert.deepEqual(q.getSettings(), { sound: true, labels: false, tags: true, monochrome: false });
   assert.deepEqual(q.updateSettings({ sound: false, labels: 'junk', extra: false }), {
-    sound: false, labels: false, tags: true,
+    sound: false, labels: false, tags: true, monochrome: false,
   });
   assert.equal(store.get(LEGACY_SETTINGS), legacy);
-  assert.deepEqual((await fresh()).getSettings(), { sound: false, labels: false, tags: true });
+  assert.deepEqual((await fresh()).getSettings(), { sound: false, labels: false, tags: true, monochrome: false });
+});
+
+test('cable color defaults to color for existing settings and persists across progress reset', async () => {
+  storage({ [SETTINGS + 'initial']: JSON.stringify({ sound: false, labels: true, tags: true }) });
+  const p = await fresh();
+  assert.equal(p.getSettings().monochrome, false);
+  p.updateSettings({ monochrome: true });
+  p.resetAllProgress();
+  const again = await fresh();
+  assert.equal(again.getSettings().monochrome, true);
+  assert.equal(again.updateSettings({ monochrome: 'false' }).monochrome, true);
+  again.updateSettings({ monochrome: false });
+  assert.equal((await fresh()).getSettings().monochrome, false);
 });
 
 test('revised course boards retain clears and separate old and current best times', async () => {

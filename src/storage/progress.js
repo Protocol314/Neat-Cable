@@ -9,7 +9,8 @@ const GENERATION = PROGRESS + 'generation';
 const MIGRATED = PROGRESS + 'migrated';
 const INITIAL = 'initial';
 const PALETTES = ['color', 'mono'];
-const SETTING_NAMES = ['sound', 'labels', 'tags'];
+const SETTING_DEFAULTS = { sound: true, labels: true, tags: true, monochrome: false };
+const SETTING_NAMES = Object.keys(SETTING_DEFAULTS);
 
 const memory = new Map();
 
@@ -138,7 +139,7 @@ function importLegacyProgress() {
   else memory.set(MIGRATED, '1');
 }
 
-/** @typedef {{sound: boolean, labels: boolean, tags: boolean}} Settings */
+/** @typedef {typeof SETTING_DEFAULTS} Settings */
 
 function importLegacySettings() {
   const key = SETTINGS + 'initial';
@@ -146,7 +147,7 @@ function importLegacySettings() {
   const source = readJson(LEGACY_SETTINGS);
   const defaults = {};
   for (const name of SETTING_NAMES) {
-    defaults[name] = typeof source?.[name] === 'boolean' ? source[name] : true;
+    defaults[name] = typeof source?.[name] === 'boolean' ? source[name] : SETTING_DEFAULTS[name];
   }
   write(key, JSON.stringify(defaults));
 }
@@ -262,7 +263,7 @@ export function getSettings() {
   for (const name of SETTING_NAMES) {
     const value = read(SETTINGS + name);
     settings[name] = value === '1' ? true : value === '0' ? false
-      : typeof base?.[name] === 'boolean' ? base[name] : true;
+      : typeof base?.[name] === 'boolean' ? base[name] : SETTING_DEFAULTS[name];
   }
   return settings;
 }

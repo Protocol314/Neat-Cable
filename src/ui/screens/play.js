@@ -1,5 +1,5 @@
 import { navigate } from '../router.js';
-import { session } from '../../game/store.js';
+import { session, setMonochrome } from '../../game/store.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
 import { TIER_PARAMS } from '../../config/tiers.js';
 import { loadLevel } from '../../game/level.js';
@@ -143,7 +143,7 @@ export function mount(root, params = {}) {
         if (finished) return; // bucket is locked once the run is won
         const next = !session.get().monochrome;
         monoPure = monoPure && next && startMono; // any deviation breaks purity
-        session.set({ monochrome: next });
+        setMonochrome(next);
         hud.setMono(next);
       },
     });

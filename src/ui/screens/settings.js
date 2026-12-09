@@ -1,10 +1,12 @@
 import { navigate } from '../router.js';
+import { session, setMonochrome } from '../../game/store.js';
 import { getSettings, updateSettings, resetAllProgress, isProgressPersistent } from '../../storage/progress.js';
 import { setSoundEnabled, sfx } from '../../audio/sfx.js';
+import { CABLE_COLORS, segControl } from '../segControl.js';
 
 /**
- * Settings: sound, port labels (color-assist per Whitepaper §7.3), connector
- * tags, and a guarded progress reset. All persisted to localStorage.
+ * Settings: cable color, sound, port labels, connector tags, and a guarded
+ * progress reset. Preferences are persisted to localStorage.
  */
 
 /** @param {HTMLElement} root */
@@ -33,6 +35,11 @@ export function mount(root) {
   list.className = 'settings__list';
 
   list.append(
+    settingRow(
+      'Cable Color', 'Show cables in color or monochrome.',
+      segControl('Cable Color', CABLE_COLORS, session.get().monochrome ? 'mono' : 'color',
+        (color) => setMonochrome(color === 'mono')),
+    ),
     toggleRow(
       'Sound', 'Synthesized clicks, pops and chimes.',
       () => getSettings().sound,
@@ -96,7 +103,7 @@ export function mount(root) {
   return () => clearTimeout(resetTimer);
 }
 
-function toggleRow(name, desc, getVal, setVal) {
+function settingRow(name, desc, control) {
   const row = document.createElement('div');
   row.className = 'setting-row';
   const text = document.createElement('div');
@@ -108,7 +115,11 @@ function toggleRow(name, desc, getVal, setVal) {
   d.className = 'setting-row__desc';
   d.textContent = desc;
   text.append(n, d);
+  row.append(text, control);
+  return row;
+}
 
+function toggleRow(name, desc, getVal, setVal) {
   const t = document.createElement('button');
   t.className = 'toggle';
   t.setAttribute('role', 'switch');
@@ -125,6 +136,5 @@ function toggleRow(name, desc, getVal, setVal) {
     sync();
   });
 
-  row.append(text, t);
-  return row;
+  return settingRow(name, desc, t);
 }

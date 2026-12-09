@@ -1,3 +1,5 @@
+import { updateSettings } from '../storage/progress.js';
+
 /**
  * Zero-dependency pub/sub store (Technical Whitepaper §4.1).
  * Only the DOM UI shell subscribes; the game loop reads without subscribing.
@@ -40,3 +42,9 @@ export const session = createStore({
   monochrome: false,
   lastResult: null,
 });
+
+/** @param {boolean} monochrome */
+export function setMonochrome(monochrome) {
+  updateSettings({ monochrome });
+  session.set({ monochrome });
+}

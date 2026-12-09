@@ -106,6 +106,7 @@ export function createHUD(host, { spec, mode, stageLabel, onMenu, onReset, onTog
     /** @param {boolean} on */
     setMono(on) {
       monoBtn.classList.toggle('hud__badge--on', on);
+      monoBtn.setAttribute('aria-pressed', String(on));
     },
   };
 }

@@ -167,6 +167,8 @@ h1, h2, h3, p { margin: 0; }
 }
 .seg button:last-child { border-right: none; }
 .seg button.on { background: var(--accent); color: #16130a; font-weight: 700; }
+.seg button:focus-visible { outline-offset: -2px; }
+.seg button.on:focus-visible { outline-color: #16130a; }
 
 .level-grid {
   display: grid;
@@ -363,6 +365,8 @@ h1, h2, h3, p { margin: 0; }
 .setting-row__text { display: flex; flex-direction: column; gap: 2px; }
 .setting-row__name { font-weight: 600; font-size: 14px; }
 .setting-row__desc { font-size: 12px; color: var(--text-dim); }
+.setting-row .seg { flex-shrink: 0; }
+.setting-row .seg button { min-height: 44px; }
 
 .toggle {
   width: 46px; height: 26px;

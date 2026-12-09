@@ -3,6 +3,7 @@ import './styles/global.css';
 import { initRouter } from './ui/router.js';
 import { getSettings } from './storage/progress.js';
 import { setSoundEnabled } from './audio/sfx.js';
+import { session } from './game/store.js';
 
 /**
  * Boot (Technical Whitepaper §4.2 step 1):
@@ -10,7 +11,9 @@ import { setSoundEnabled } from './audio/sfx.js';
  * Everything runs client-side without a backend or accounts.
  */
 
-setSoundEnabled(getSettings().sound);
+const settings = getSettings();
+setSoundEnabled(settings.sound);
+session.set({ monochrome: settings.monochrome });
 
 const app = document.getElementById('app');
 initRouter(app);
