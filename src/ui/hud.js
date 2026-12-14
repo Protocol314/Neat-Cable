@@ -10,28 +10,38 @@ import { MODES } from '../game/modes.js';
  * @param {HTMLElement} host
  * @param {{
  *   spec: import('../config/levels.js').LevelSpec,
- *   mode: 'cleaning'|'plugging'|'practice'|'view',
+ *   mode: 'cleaning'|'plugging'|'practice'|'view'|'routing',
  *   stageLabel: string,
+ *   run?: object,
  *   onMenu: () => void,
  *   onReset: () => void,
  *   onToggleMono: () => void,
  * }} opts
  */
-export function createHUD(host, { spec, mode, stageLabel, onMenu, onReset, onToggleMono }) {
+export function createHUD(host, { spec, mode, stageLabel, run, onMenu, onReset, onToggleMono }) {
   const hud = document.createElement('div');
   hud.className = 'hud';
 
   const menuBtn = mkBtn('MENU', onMenu);
-  const resetBtn = mkBtn('RESET', onReset);
+  const resetBtn = mkBtn(run ? 'RESTART' : 'RESET', onReset);
+  if (run) {
+    resetBtn.title = 'Restart the entire run';
+    hud.classList.add('hud--run');
+  }
 
   const title = document.createElement('div');
   title.className = 'hud__title';
   const lvEl = document.createElement('div');
   lvEl.className = 'hud__level';
   lvEl.textContent = spec.title;
+  if (run) {
+    const step = document.createElement('span');
+    step.textContent = `RUN ${run.splits.length + 1}/${run.course.levels.length}`;
+    lvEl.prepend(step);
+  }
   const subEl = document.createElement('div');
   subEl.className = 'hud__sub';
-  subEl.textContent = `${stageLabel} · ${MODES[mode].label}`;
+  subEl.textContent = run ? run.course.title + (run.mono ? ' · MONO' : ' · COLOR') : `${stageLabel} · ${MODES[mode].label}`;
   title.append(lvEl, subEl);
 
   const monoBtn = document.createElement('button');
@@ -48,7 +58,8 @@ export function createHUD(host, { spec, mode, stageLabel, onMenu, onReset, onTog
   linkedCount.textContent = '0/0';
   const linkedLabel = document.createElement('span');
   linkedLabel.className = 'hud__progress-label';
-  linkedLabel.textContent = ' LINKED';
+  if (mode === 'plugging' || mode === 'routing') hud.classList.add('hud--plugging');
+  linkedLabel.textContent = mode === 'routing' ? ' CLIPS' : mode === 'plugging' ? ' PLUGS' : ' LINKED';
   progress.append(linkedCount, linkedLabel);
 
   const timer = document.createElement('span');
@@ -62,7 +73,9 @@ export function createHUD(host, { spec, mode, stageLabel, onMenu, onReset, onTog
     timer.style.letterSpacing = '0.12em';
   }
 
-  hud.append(menuBtn, title, monoBtn, progress, timer, resetBtn);
+  hud.append(menuBtn, title);
+  if (!run) hud.append(monoBtn);
+  hud.append(progress, timer, resetBtn);
   host.appendChild(hud);
 
   const hint = document.createElement('div');
@@ -83,18 +96,27 @@ export function createHUD(host, { spec, mode, stageLabel, onMenu, onReset, onTog
   lessonHint.setAttribute('aria-live', 'polite');
   lessonHint.hidden = true;
   hint.appendChild(lessonHint);
+  const online = document.createElement('span');
+  online.className = 'hint-bar__online';
+  online.setAttribute('role', 'status');
+  hint.appendChild(online);
   host.appendChild(hint);
 
   return {
     el: hud,
+    setOnline(devices) {
+      const names = devices.map((d) => d.code + ' ' + d.label);
+      online.textContent = names.length ? '✓ ' + names.join(' / ') + ' ONLINE' : '';
+      hint.classList.toggle('hint-bar--online', !!names.length);
+    },
     /** @param {string} text no-op on untimed runs */
     setTimer(text) {
       if (!MODES[mode].timed) return;
       if (timer.textContent !== text) timer.textContent = text;
     },
-    /** @param {{seated: number, total: number}} ws */
+    /** @param {{seated: number, plugs: number, total: number}} ws */
     setProgress(ws) {
-      const count = `${ws.seated}/${ws.total}`;
+      const count = mode === 'plugging' ? `${ws.plugs}/${2 * ws.total}` : `${ws.seated}/${ws.total}`;
       if (linkedCount.textContent !== count) linkedCount.textContent = count;
     },
     setLesson(text) {

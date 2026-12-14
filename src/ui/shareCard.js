@@ -1,5 +1,5 @@
-import { MODES } from '../game/modes.js';
-import { formatMs } from '../game/timer.js';
+import { resultMeta } from './resultMeta.js';
+import { formatResult, formatSeconds } from '../game/timer.js';
 import { roundRectPath, panelGrad, MONO_FONT } from '../render/lighting.js';
 import { screwHead, brushedStripes } from '../render/textures.js';
 import { RESULT_SCENE_SIZE } from '../share/capture.js';
@@ -14,20 +14,8 @@ const CARD_W = 1200;
 const CARD_H = 900;
 const INNER = { x: 58, y: 140, ...RESULT_SCENE_SIZE };
 
-/**
- * @param {{
- *   playCanvas: HTMLCanvasElement,
- *   spec: import('../config/levels.js').LevelSpec,
- *   stageLabel: string,
- *   mode: 'cleaning'|'plugging'|'practice',
- *   monochrome: boolean,
- *   timeMs: number|null, null = untimed run
- *   best: number|null,
- *   isRecord: boolean,
- * }} data
- * @returns {Promise<HTMLCanvasElement>}
- */
-export async function buildResultCard({ playCanvas, spec, mode, stageLabel, monochrome, timeMs, best, isRecord }) {
+export async function buildResultCard(data) {
+  const { playCanvas } = data;
   const c = document.createElement('canvas');
   c.width = CARD_W;
   c.height = CARD_H;
@@ -53,7 +41,7 @@ export async function buildResultCard({ playCanvas, spec, mode, stageLabel, mono
   roundRectPath(g, INNER.x - 5, INNER.y - 5, INNER.w + 10, INNER.h + 10, 9);
   g.stroke();
 
-  drawMeta(g, { spec, mode, stageLabel, monochrome, timeMs, best, isRecord });
+  drawMeta(g, data.mode, resultMeta(data));
 
   return c;
 }
@@ -74,19 +62,19 @@ function drawFrame(g) {
   screwHead(g, CARD_W - 34, CARD_H - 34, 9, 0.1);
 }
 
-function drawMeta(g, { spec, mode, stageLabel, monochrome, timeMs, best, isRecord }) {
+function drawMeta(g, mode, { score, title, scope, count, caption, perfect }) {
   // The stage reads at social-preview size before the scene is opened.
   const left = 86, right = CARD_W - left;
   g.fillStyle = '#e6a13c';
   g.font = '800 72px ' + MONO_FONT;
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
-  g.fillText('NEAT!', left, 102);
+  if (perfect) g.font = '800 52px ' + MONO_FONT;
+  g.fillText(perfect ? 'PERFECT NEAT!' : 'NEAT!', left, 102, 470);
   g.textAlign = 'right';
   g.fillStyle = '#f0f2f5';
   g.font = '700 30px ' + MONO_FONT;
-  const cableCount = spec.cableCount + (spec.cableCount === 1 ? ' CABLE' : ' CABLES');
-  g.fillText(stageLabel + ' · ' + cableCount, right, 93, 684);
+  g.fillText(scope + ' · ' + count, right, 93, perfect ? 530 : 684);
 
   const plateY = 648, plateH = 200;
   g.fillStyle = panelGrad(g, INNER.x, plateY, INNER.w, plateH, '#151b23', '#202933', '#10151b');
@@ -104,32 +92,34 @@ function drawMeta(g, { spec, mode, stageLabel, monochrome, timeMs, best, isRecor
   g.textAlign = 'left';
   g.fillStyle = '#f0f2f5';
   g.font = '800 48px ' + MONO_FONT;
-  g.fillText(spec.title, left, 748, 510);
+  g.fillText(title, left, 748, 510);
   g.fillStyle = '#b7c0cd';
   g.font = '700 32px ' + MONO_FONT;
-  g.fillText(MODES[mode].label.toUpperCase() + (monochrome ? ' · MONOCHROME' : ''), left, 796, 510);
+  g.fillText(caption, left, 796, 510);
 
   const timeWidth = right - 650;
   g.textAlign = 'right';
   g.font = '700 32px ' + MONO_FONT;
-  if (timeMs != null) {
-    const hasBestLine = best != null && !isRecord;
-    g.fillStyle = isRecord ? '#78e2aa' : '#b7c0cd';
-    g.fillText(isRecord ? 'NEW BEST' : 'CLEAR TIME', right, hasBestLine ? 690 : 705);
+  if (score) {
+    const { timeMs, label, previous, improvementMs } = score;
+    const detail = improvementMs ? 'IMPROVED ' + formatSeconds(improvementMs)
+      : previous != null ? 'BEST ' + formatResult(previous) : '';
+    g.fillStyle = improvementMs ? '#78e2aa' : '#b7c0cd';
+    g.fillText(label, right, detail ? 690 : 705, timeWidth);
     g.fillStyle = '#f0f2f5';
-    g.font = '800 102px ' + MONO_FONT;
-    g.fillText(formatMs(timeMs), right, hasBestLine ? 783 : 800, timeWidth);
-    if (hasBestLine) {
-      g.fillStyle = '#b7c0cd';
+    g.font = '800 82px ' + MONO_FONT;
+    g.fillText(formatResult(timeMs), right, detail ? 780 : 795, timeWidth);
+    if (detail) {
+      g.fillStyle = improvementMs ? '#78e2aa' : '#b7c0cd';
       g.font = '700 32px ' + MONO_FONT;
-      g.fillText('BEST ' + formatMs(best), right, 824, timeWidth);
+      g.fillText(detail, right, 824, timeWidth);
     }
   } else {
     g.fillStyle = '#b7c0cd';
     g.fillText('UNTIMED RUN', right, 705);
     g.fillStyle = '#78e2aa';
     g.font = '800 66px ' + MONO_FONT;
-    g.fillText(mode === 'practice' ? 'COMPLETE' : 'ALL LINKED', right, 791, timeWidth);
+    g.fillText(mode === 'routing' ? '4/4 CLIPPED' : mode === 'practice' ? 'COMPLETE' : 'ALL LINKED', right, 791, timeWidth);
   }
 
   g.fillStyle = '#b7c0cd';

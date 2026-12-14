@@ -67,7 +67,7 @@ export function mount(root) {
   rn.textContent = 'Reset Progress';
   const rd = document.createElement('span');
   rd.className = 'setting-row__desc';
-  const resetDescription = 'Erase this release’s clears, best times and unlocks.';
+  const resetDescription = 'Erase stage clears, best times, Time Attack records and challenge badges.';
   rd.textContent = resetDescription;
   resetText.append(rn, rd);
   const resetBtn = document.createElement('button');

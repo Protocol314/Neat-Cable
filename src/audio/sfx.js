@@ -63,7 +63,7 @@ function noise({ dur = 0.05, gain = 0.4, freq = 1500, q = 1.2, when = 0 }) {
 }
 
 /**
- * @param {'pick'|'click'|'reject'|'dull'|'pop'|'chime'|'ui'} name
+ * @param {'pick'|'click'|'reject'|'dull'|'pop'|'online'|'startup'|'chime'|'ui'} name
  */
 export function sfx(name) {
   if (!ensureCtx()) return;
@@ -84,6 +84,15 @@ export function sfx(name) {
       break;
     case 'pop': // ejected from the socket
       tone({ freq: 420, freqEnd: 88, dur: 0.09, type: 'sine', gain: 0.3 });
+      break;
+    case 'online': // equipment ready, after the latch
+      tone({ freq: 988, dur: 0.12, gain: 0.09, when: 0.05 });
+      tone({ freq: 1319, dur: 0.15, gain: 0.08, when: 0.12 });
+      break;
+    case 'startup': // final lab self-test
+      [494, 740, 988].forEach((freq, i) => tone({ freq, dur: 0.16, gain: 0.13, when: 0.05 + i * 0.13 }));
+      tone({ freq: 247, freqEnd: 494, dur: 0.62, type: 'triangle', gain: 0.11 });
+      tone({ freq: 1480, dur: 0.42, gain: 0.13, when: 0.47 });
       break;
     case 'chime': { // win
       const notes = [659, 880, 988, 1319];

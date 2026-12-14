@@ -1,3 +1,4 @@
+import { version } from '../../../package.json';
 import { navigate } from '../router.js';
 import { isCourseCleared } from '../../storage/progress.js';
 import { cablePath, strokeCableStack } from '../../render/drawCable.js';
@@ -5,7 +6,7 @@ import { CABLE_PALETTE } from '../../config/palette.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
 import { sfx } from '../../audio/sfx.js';
 
-const WEB_VERSION = 'v2.0.0';
+const WEB_VERSION = 'v' + version;
 const introStages = COURSE_LEVELS.filter((level) => level.intro);
 
 /**
@@ -35,7 +36,7 @@ export function mount(root) {
 
   const tag = document.createElement('p');
   tag.className = 'menu__tag';
-  tag.textContent = 'Untangle the server room. Every port has one right cable.';
+  tag.textContent = 'Untangle the cables. Bring every device online.';
 
   const buttons = document.createElement('div');
   buttons.className = 'menu__buttons';
@@ -54,7 +55,8 @@ export function mount(root) {
     }));
   }
   const settings = btn('SETTINGS', 'btn', () => { sfx('ui'); navigate('settings'); });
-  buttons.append(levels, settings);
+  const runs = btn('TIME ATTACK', 'btn', () => { sfx('ui'); navigate('runs'); });
+  buttons.append(levels, runs, settings);
 
   const prog = document.createElement('div');
   prog.className = 'menu__progress';

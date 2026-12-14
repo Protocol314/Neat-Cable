@@ -1,3 +1,5 @@
+import { connectorTagGeometry } from '../render/drawConnector.js';
+
 export const LOOSE_HANDLE_WIDTH = 52;
 export const LOOSE_HANDLE_HEIGHT = 44;
 
@@ -11,6 +13,36 @@ const END_CLEARANCE = 12;
 const TAG_WIDTH = 42;
 const TAG_HEIGHT = 19;
 
+/** Project interactive ends using the very same flag geometry as the canvas. */
+export function handleEnds(game, camera, { tags, readableTags }) {
+  const ends = [];
+  game.level.cables.forEach((cable, index) => {
+    cable.ends.forEach((record, end) => {
+      const seated = game.portsById.get(record.seatedPortId);
+      if (seated && (seated.correctCableId === cable.id || record.wrongAt)) return;
+      const needsHandle = camera.zoom < 0.45 || !!seated;
+      if (!needsHandle && !cable.dormant) return;
+      const point = game.endPos(cable, end);
+      const { x, y } = camera.worldToScreen(point.x, point.y);
+      if (x < 0 || x > camera.vw || y < 0 || y > camera.vh) return;
+      const targets = tags && !seated ? game.remainingTargets(cable).map((port) => port.label) : [];
+      const item = { id: `${index}:${end}`, x, y, cable, end, record, number: index + 1, targets, seated, needsHandle };
+      if (targets.length && (readableTags || camera.zoom >= 0.45)) {
+        const prev = cable.particles.at(end === 0 ? 1 : -2);
+        const angle = Math.atan2(prev.y - point.y, prev.x - point.x);
+        const tag = connectorTagGeometry({
+          x: point.x, y: point.y, type: cable.type, angle, zoom: camera.zoom,
+          tag: targets.join('·'), readableTag: readableTags,
+        });
+        const screen = camera.worldToScreen(tag.tx, tag.ty);
+        Object.assign(item, { tagX: screen.x, tagY: screen.y, tagWidth: tag.w * camera.zoom, tagHeight: tag.h * camera.zoom });
+      }
+      ends.push(item);
+    });
+  });
+  return ends;
+}
+
 function gridCenters(size, extent, offset = 0) {
   const stride = extent + HANDLE_GAP;
   const count = Math.floor((size + HANDLE_GAP) / stride);
@@ -21,16 +53,17 @@ function gridCenters(size, extent, offset = 0) {
 /**
  * Place separate touch handles for crowded ends in viewport CSS pixels.
  * Nearby free cells keep each handle close to the connector it represents.
- * @param {{id: string, x: number, y: number, tagX?: number, tagY?: number, tagWidth?: number, tagHeight?: number}[]} ends
+ * @param {{id: string, x: number, y: number, needsHandle?: boolean, tagX?: number, tagY?: number, tagWidth?: number, tagHeight?: number}[]} ends
  * @param {number} width
  * @param {number} height
  * @param {{left: number, top: number, right: number, bottom: number}[]} [blockedRects]
+ * @param {{x: number, y: number}[]} [sockets] Avoid covering ports when there is room.
  * @returns {Map<string, {x: number, y: number}>} centers of handles that fit
  */
-export function layoutLooseHandles(ends, width, height, blockedRects = []) {
+export function layoutLooseHandles(ends, width, height, blockedRects = [], sockets = []) {
   const handles = new Map();
   const visible = ends.filter(({ x, y }) => x >= 0 && x <= width && y >= 0 && y <= height);
-  const crowded = new Set();
+  const crowded = new Set(visible.filter((end) => end.needsHandle));
   for (const [index, end] of visible.entries()) {
     for (let otherIndex = index + 1; otherIndex < visible.length; otherIndex++) {
       const other = visible[otherIndex];
@@ -74,7 +107,15 @@ export function layoutLooseHandles(ends, width, height, blockedRects = []) {
   const markedIds = new Set(placedEnds.map(({ id }) => id));
   const coverPenalty = width ** 2 + height ** 2 + 1;
   for (const slot of slots) {
+    if (sockets.some((p) => Math.abs(p.x - slot.x) < halfWidth + 7 && Math.abs(p.y - slot.y) < halfHeight + 7)) {
+      slot.cost = coverPenalty;
+    }
     for (const end of visible) {
+      if (!markedIds.has(end.id)
+        && Math.abs(end.tagX - slot.x) < halfWidth + (end.tagWidth ?? TAG_WIDTH) / 2
+        && Math.abs(end.tagY - slot.y) < halfHeight + (end.tagHeight ?? TAG_HEIGHT) / 2) {
+        slot.cost = Math.max(slot.cost, 2 * coverPenalty);
+      }
       if (Math.abs(end.x - slot.x) < halfWidth + END_CLEARANCE
         && Math.abs(end.y - slot.y) < halfHeight + END_CLEARANCE) {
         slot.cost = Math.max(slot.cost, markedIds.has(end.id) ? coverPenalty : 2 * coverPenalty);

@@ -12,6 +12,13 @@
 
 /** @type {Record<string, {id: string, label: string, hint: string, timed: boolean, playable: boolean}>} */
 export const MODES = {
+  routing: {
+    id: 'routing',
+    label: 'Routing',
+    hint: 'Drag each cable tag to its tray, or select a tag and then a tray.',
+    timed: false,
+    playable: true,
+  },
   cleaning: {
     id: 'cleaning',
     label: 'Cleaning',
@@ -44,6 +51,8 @@ export const MODES = {
 
 /** @type {PlayMode[]} */
 export const MODE_ORDER = ['cleaning', 'plugging'];
+
+export const TRAY_CHALLENGE = { id: 'cable-tray', title: 'Cable Tray', cableCount: 4 };
 
 /** Level-select mode choices (play modes + spectator). */
 export const SELECT_MODES = ['cleaning', 'plugging', 'view'];

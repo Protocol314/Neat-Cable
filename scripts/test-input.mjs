@@ -7,6 +7,8 @@ import { getLevel } from '../src/config/levels.js';
 import { createCamera } from '../src/engine/camera.js';
 import { attachInput } from '../src/engine/input.js';
 import { loadLevel } from '../src/game/level.js';
+import { createTimer, formatMs } from '../src/game/timer.js';
+import { placeTargets } from '../src/ui/connectionFocus.js';
 import { layoutLooseHandles, LOOSE_HANDLE_HEIGHT, LOOSE_HANDLE_WIDTH } from '../src/ui/looseHandleLayout.js';
 
 globalThis.Path2D = class {
@@ -131,6 +133,56 @@ test('uses the fresh pointer-up position without a physics frame', (t) => {
   assert(Number.isFinite(starts[0]));
 });
 
+test('the first selection previews the same time that the first seat commits', (t) => {
+  const { input, starts, tap, loose, goal } = firstBoot(t);
+  const timer = createTimer();
+  let now = 100;
+  t.mock.method(performance, 'now', () => now);
+  tap(loose);
+  now += 3210;
+  assert.equal(formatMs(timer.elapsed(input.pendingSince)), '00:03.2');
+  assert.equal(timer.elapsed(), 0);
+  input.clearSelection();
+  assert.equal(timer.elapsed(input.pendingSince), 0);
+  tap(loose);
+  now += 720;
+  assert.equal(timer.elapsed(input.pendingSince), 720);
+  tap(goal);
+  assert.deepEqual(starts, [3310]);
+  assert.equal(input.pendingSince, null);
+  timer.start(starts[0]);
+  assert.equal(timer.elapsed(), 720);
+});
+
+test('drag previews roll back on cancellation or a pinch without starting the clock', (t) => {
+  const { input, starts, pointer, tap, loose, goal } = firstBoot(t);
+  pointer('pointerdown', loose, 'touch');
+  pointer('pointermove', goal, 'touch');
+  assert(Number.isFinite(input.pendingSince));
+  pointer('pointercancel', goal, 'touch');
+  assert.equal(input.pendingSince, null);
+  tap(loose);
+  pointer('pointerdown', goal, 'touch');
+  pointer('pointerdown', loose, 'touch', 2);
+  assert.equal(input.pendingSince, null);
+  assert.equal(starts.length, 0);
+});
+
+test('zoom follows the closest target and offscreen labels keep separate touch areas', () => {
+  const camera = createCamera();
+  camera.setViewport(320, 568, 1);
+  camera.fitWorld({ w: 2000, h: 1200 });
+  const far = { x: 100, y: 800 }, near = { x: 1200, y: 550 };
+  camera.zoomToSelection(4, [far, near], far);
+  assert.deepEqual(camera.worldToScreen(near.x, near.y), { x: 160, y: 284 });
+  const [a, b] = placeTargets([{ x: -120, y: 220 }, { x: -100, y: 225 }], 320, 568, 148);
+  assert.equal(a.arrow, '←');
+  assert.equal(b.arrow, '←');
+  assert(Math.abs(a.y - b.y) >= 44 || Math.abs(a.x - b.x) >= 64);
+  camera.zoomToSelection(1.55, [], far);
+  assert.deepEqual(camera.worldToScreen(far.x, far.y), { x: 160, y: 284 });
+});
+
 test('moving away on pointer-up does not lock a stale preview', (t) => {
   const { game, cable, loose, goal, input, pointer } = firstBoot(t);
   pointer('pointerdown', loose);
@@ -230,6 +282,24 @@ test('a second finger cancels a pending or already moving connector without timi
     assert.equal(goal.occupiedBy, null);
     assert.equal(starts.length, 0);
   }
+});
+
+test('the last seat fixes the time before notifications and equipment startup', (t) => {
+  const { game, loose, goal, tap, starts } = firstBoot(t);
+  const timer = createTimer();
+  let now = 130;
+  t.mock.method(performance, 'now', () => now);
+  game.onProgress = () => { now += 80; };
+  game.onWin = (seatedAt) => {
+    timer.start(starts[0]);
+    timer.stop(seatedAt);
+  };
+  tap(loose);
+  now += 1234;
+  tap(goal);
+  now += 1500;
+  assert(game.won);
+  assert.equal(timer.elapsed(), 1234);
 });
 
 test('two touch taps share the correct seat and timer path', (t) => {

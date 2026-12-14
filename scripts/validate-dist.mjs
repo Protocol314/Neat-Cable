@@ -10,6 +10,27 @@ assert(entry && existsSync(new URL(entry, dist)), 'the HTML must load a bundled 
 assert.match(index, /script-src 'self';/);
 assert.match(index, /connect-src 'self';/);
 
+// Keep the public release links and the installable build on the same version.
+const readRoot = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const { version } = JSON.parse(readRoot('package.json'));
+const lock = JSON.parse(readRoot('package-lock.json'));
+assert.equal(lock.version, version);
+assert.equal(lock.packages[''].version, version);
+const tag = 'v' + version;
+const releases = 'https://github.com/Protocol314/Neat-Cable/releases/tag/';
+for (const file of ['README.md', 'README-KR.md']) {
+  const badge = readRoot(file).split('\n').find(line => line.includes('img.shields.io/badge/release-'));
+  assert(badge?.includes('release-' + tag + '-') && badge.includes('](' + releases + tag + ')'),
+    file + ' must link the ' + tag + ' release badge to its notes');
+}
+const metadata = index.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+assert.equal(JSON.parse(metadata).softwareVersion, version);
+const menu = readdirSync(assetDir).find(name => /^menu-.*\.js$/.test(name));
+assert(menu, 'missing menu chunk');
+const menuCode = readFileSync(new URL(menu, assetDir), 'utf8');
+assert(menuCode.includes(version) && menuCode.includes(releases), 'wrong menu version or release URL');
+console.log('Verified ' + tag + ' in the package lock, READMEs, structured data and game menu.');
+
 for (const name of ['404.html', 'favicon.svg', 'og.jpg', 'robots.txt', 'sitemap.xml', 'site.webmanifest', '_headers']) {
   assert(existsSync(new URL(name, dist)), 'missing public asset: ' + name);
 }

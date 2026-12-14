@@ -1,6 +1,6 @@
 # Neat-Cable
 
-[![Web release v2.0.0](https://img.shields.io/badge/release-v2.0.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.0.0)
+[![Web release v2.3.0](https://img.shields.io/badge/release-v2.3.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.3.0)
 [![GitHub stars](https://img.shields.io/github/stars/Protocol314/Neat-Cable?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/stargazers)
 [![GitHub last commit](https://img.shields.io/github/last-commit/Protocol314/Neat-Cable/main?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/commits/main/)
 
@@ -19,60 +19,64 @@
 
 ## Gameplay
 
-**Play** starts the 24-stage course and resumes at the next uncleared stage. **Practice** offers the first three stages without a timer or records. **Levels** lists the 24 course stages.
+**PLAY** starts the first uncleared stage. **PRACTICE** lets you learn on stages 01-03 without a clock or saved records. Open **LEVELS** to choose any of the 24 stages, or select **TIME ATTACK** to race through a sequence.
 
-Every cable joins **two designated ports on two different devices**, and both of its
-ends are grabbable (orientation-free · either end fits either port). Two modes per
-stage share the same topology but start very differently:
-
-| Mode | Start state | Timer |
+| Mode in LEVELS | What to do | Timing |
 |---|---|---|
-| **Cleaning** | Cables hang off the equipment: one end seated, the other misplugged into a wrong port or dangling loose | **Timed** · best times per stage |
-| **Plugging** | Brand-new cables coiled on the floor; plug **both ends** of every cable | **Untimed** · a zen wiring session |
-| **View** | Pan and zoom around any course stage | None |
+| **Cleaning** | Fix misplaced plugs and connect loose ends. | Personal best per stage |
+| **Plugging** | Pick up coiled cables and connect both ends. | Untimed |
+| **View** | Pan and zoom to inspect the equipment. | No interactions or records |
 
-Seating rules (the "annoyingly precise" part):
+Each cable connects two devices. Either end can go into either designated socket. A correct plug clicks into place. A plug in the wrong socket of the right shape flashes red and pops out. Incompatible, occupied and offline sockets reject the plug.
 
-- **Correct port** → satisfying click, latch LED lights up, cable locks in.
-- **Right type, wrong port** → seats for a moment, shakes, flashes red, then **pops out** and dangles.
-- **Wrong connector type** → won't plug at all (bounces off).
+Watch the devices as you work. The switch shows each active link, the display boots, and the microscope brings its sample into focus. In the research lab, the **POWER**, **CONTROL** and **DATA** counters suggest what to connect next. You can finish them in any order.
 
-Realism is enforced by the generator: a cable never loops back into its own device,
-power always runs PDU-outlet → device-inlet, and video/USB runs source → sink
-(a display can never feed another display).
+### Time Attack
 
-Reading a dense wall is part of the game, so the renderer helps:
+Choose **COLOR** or **MONO** before starting a run. The palette stays fixed until you finish or leave.
 
-- **Link LEDs** on every occupied socket · solid green = correct cable, blinking red = misplug.
-- Hovering or holding a connector **highlights the whole cable** and outlines the port(s) it still needs.
-- The snap candidate shows a **zoomed label readout**; loose connectors carry destination tag flags.
-
-From the main menu, open **SETTINGS → Cable Color** to switch between **COLOR** and **MONO**. The game remembers your choice after a page reload.
-
-An optional **Monochrome** palette removes all color cues for a much harder run · tracked as a separate best-time bucket and stamped on the result card.
-
-### The 24-stage course
-
-| Stages | Setting | What to expect |
+| Run | Stages | What to expect |
 |---|---|---|
-| 01-06 | Desk | Find the matching ports, read labels, and free occupied sockets. |
-| 07-12 | Maker bench | Mix signal and power connections across compact boards and tools. |
-| 13-18 | Server rack | Trace patch cables, distinguish neighboring ports, and move between rack panels. |
-| 19-24 | Research lab | Route denser bundles between instruments as the layouts grow. |
+| **Desk Run** | 01-06 | Read tags and free occupied sockets. |
+| **Maker Run** | 07-12 | Work through chains of misplaced plugs and two-way swaps. |
+| **Rack Run** | 13-18 | Trace rack connections and use a spare socket when a port goes offline. |
+| **Research Run** | 19-24 | Bring instruments online across several groups of connections. |
+| **Full Run** | 01-24 | Complete all four sections in order. |
+
+The clock starts with your first cable move and stops at the last correct connection on each Cleaning stage. The run total adds only those times. Loading, equipment startup and time spent on results are excluded. Select **Continue** between stages. After the finish, expand **Stage times** to review individual times and challenges.
+
+**RESTART** starts the whole run over. Leaving early keeps completed stage records. A run gets its own record only when you finish it.
+
+### Personal bests and Perfect Neat
+
+The live clock shows tenths of a second. Results show milliseconds. A first clear, a tie and a new best have different labels. Beat your best to see your previous time and how much you saved. The share card shows the improvement too.
+
+Use **SETTINGS → Cable Color** to switch between **COLOR** and **MONO**. Your choice survives a reload. Times are compared on the same layout and palette. Changing colors during an individual Cleaning stage still counts as a clear, but the time is unranked.
+
+Earn **★ PERFECT NEAT** by meeting every applicable goal in one attempt. These goals are optional. You can always advance after a clear.
+
+| Goal | How to earn it |
+|---|---|
+| **NO MISTAKES** | Avoid wrong insertions and wrong tray choices. |
+| **MINIMAL MOVES** | Use the fewest moves. A closed swap allows one extra move to unplug the first connector. |
+| **CLEAN CHAIN** | On Cleaning stages 08, 12, 15, 20, 23 and 24, move each chain plug directly into its socket. |
+| **PERFECT ROUTING** | Lock all four clips on the bonus board. |
+| **MONO CLEAR** | Keep MONO on from start to finish. |
+
+**LEVELS → BONUS → Cable Tray** is a separate untimed puzzle. Route the four cable tags to the DATA and POWER trays. Drag a tag or select it and then its tray. **Undo clip** releases the most recent clip. This board is separate from the 24-stage course.
 
 ### Controls
 
 | Input | Action |
 |---|---|
-| Drag a connector (either end of a cable) | Grab / route that end |
-| Release near a compatible port | Seat (snap + magnetic easing) |
-| Tap a connector or its separated tag, then a port / open Choose connections | Select and route by pointer or keyboard |
-| Drag empty space / Space + drag / right-drag | Pan camera |
-| Mouse wheel / pinch / mobile `+` and `−` | Zoom the board |
-| `R` | Reset level |
-| Minimap click (large tiers) | Jump the camera |
-
-Touch is fully supported via Pointer Events (bigger grab radius, 1-finger pan, pinch zoom). Dragging against a screen edge auto-pans, and a held cable is "lifted" · it can never wedge between the desk and the equipment.
+| Drag either connector and release near a compatible port | Move and snap the plug into place |
+| Tap an end or a loose tag, then a port | Connect without dragging. On small screens, tap a port label or follow its arrow to an offscreen socket. |
+| **Other end**, **Unplug**, **Cancel** | Change the selected end, detach it or clear the selection |
+| **Choose connections** | Select a cable and socket by keyboard or pointer |
+| Drag empty space, hold Space and drag, or right-drag | Pan the board |
+| Wheel, pinch or mobile `+` / `−` | Zoom |
+| `R` | Reset the stage or restart the entire Time Attack run |
+| Select a point on the minimap | Center the camera there |
 
 ## Running it
 
@@ -83,12 +87,13 @@ npm ci
 npm start          # dev server → http://localhost:5173  (alias: npm run dev)
 npm test           # course solvability, generator, gameplay and regression tests
 npm run build      # production build → dist/
+node scripts/validate-dist.mjs  # check the bundle and release version
 npm run preview    # serve the production build locally
 ```
 
 ## Deploying
 
-`vite build` emits a fully static `dist/` folder. `base: './'` is preset in `vite.config.js`, so the bundle is relocatable to any origin **or sub-path** with no config changes:
+Vite builds the static site in `dist/`. Relative asset paths support both root and subdirectory hosting.
 
 - **Cloudflare Workers** · use `wrangler.jsonc` to publish the verified `dist/` bundle. Run `npm run build`, `node scripts/validate-dist.mjs`, then `npx wrangler@4.151.2 deploy` from an authenticated Wrangler session. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 - **GitHub Actions** · `.github/workflows/ci.yml` runs tests, the build and a `dist/` check on pushes to `main` and on pull requests targeting it.
@@ -98,7 +103,7 @@ The game serves its assets from the same origin and uses system fonts. The produ
 
 ### Progress and sharing
 
-The game keeps progress, best times, and settings in the browser on the current site. It imports compatible clears, records, and preferences from the older storage format without editing it. When a stage's layout changes, its existing clear still counts and the revised layout tracks a separate personal best. **Settings → Reset** clears the current version's progress and keeps preferences. The game uses no account, advertising cookies, or analytics scripts.
+Progress, stage and run records, challenge badges and preferences stay in this browser on this site. The game imports compatible older records and settings while preserving their original values. A revised layout keeps your clear and starts a separate best time for that stage and any runs containing it. **SETTINGS → Reset Progress** removes clears, records and badges while keeping preferences. The game uses no accounts, advertising cookies or analytics scripts.
 
 Cloudflare serves the game and handles the network requests needed to deliver it. [Cloudflare privacy information](https://www.cloudflare.com/privacypolicy/)
 
@@ -112,34 +117,33 @@ The README and social previews use the same 1200×630 cover at `public/og.jpg`. 
 
 ```text
 src/
-├── config/          connectors, palette, tier params, LevelSpec manifest (the ONLY hand-authored content)
+├── config/          connectors, palette, tier settings, stage layouts and puzzle rules
 ├── engine/          fixed-timestep loop, camera (pan/zoom/minimap), pointer FSM + seat state machine,
 │   └── physics/     Verlet integration, distance/surface constraints, sleep/bake
 ├── gen/             mulberry32 RNG, scene templates, deterministic level builder, mess/staging init
-├── render/          layered canvases (scene/static/active), procedural device sprites, port sockets,
-│                    connector housings, 5-layer skeuomorphic cable stroke stack, lighting/texture utils
-├── game/            session store (pub/sub), level runtime glue, win check, timer, mode metadata
-├── ui/              router (code-split screens), menu / level select / play / result / settings, HUD, share card
+├── render/          canvas layers, equipment startup, cable, socket and tray rendering
+├── game/            session, device status, win and challenge checks, timer, run splits
+├── ui/              router, stage and run selection, connection picker, tray, HUD, result card
 ├── share/           focused scene capture, Web Share, text copy and PNG download
 ├── audio/           synthesized SFX (Web Audio, no audio files)
-└── storage/         localStorage progress + settings
+└── storage/         local progress, badges, stage and run records, preferences
 ```
 
-Key mechanisms:
+### How it works
 
-- **Verlet cable physics** · each cable is a particle chain (8–24 particles, tier-clamped); gravity + 8 constraint iterations at a fixed 60 Hz timestep produce natural sag and dangle. Cables behave like **wire, not rubber**: a hard per-segment stretch cap, a particle speed limit, and release-time energy damping keep a yanked cable from catapulting. NaN/blow-up guards keep it stable.
-- **Sleep/bake** · quiet cables leave the simulation and their smoothed path (Catmull-Rom → bezier `Path2D`) is baked onto a cached static layer.
-- **Seat state machine** · grab → drag (snap-candidate highlight + magnetic easing) → release: reject / correct-seat / wrong-seat-then-pop-out, exactly per spec.
-- **Deterministic generation** · `levelGen(spec)` seeds mulberry32 with `spec.seed`, builds the scene template, pairs same-type ports across devices, and adds slack to keep ports reachable. Cleaning starts some ends seated and others unplugged. Plugging starts with loose ends.
-- **Layered rendering** · room+devices and sleeping cables are cached canvases redrawn only on camera change or sleep/wake; the per-frame active layer draws only awake cables, overlays and LEDs, with view culling.
+- **Cable physics** · Verlet integration runs at a fixed 60 Hz. Segment length and speed limits damp sudden movement on release. Sleeping cables are drawn from cached paths.
+- **Device status** · Each device starts when its required links are complete. The clock stops on the last connection before the startup sequence plays.
+- **Retries** · The seed reproduces each layout. Records distinguish layout revisions and the ordered stages in a run.
 
 ## Verification
 
-`npm test` runs the headless suites:
+Run `npm test` to check gameplay and storage without a browser.
 
 - `scripts/validate-levels.mjs` · Checks manifest consistency, port pairing, reachability, initial state, determinism, and world bounds in both modes.
-- `scripts/test-gameplay.mjs` · end-to-end runtime: pre-settle dormancy, solving a Cleaning level through the public seat API (including derangement cycles and re-grabbing seated ends), solving a Plugging level by plugging both ends, orientation-free seating, wrong-seat → pop-out ejection, and sleep/bake after winning.
-- `scripts/test-input.mjs`, `scripts/test-intro.mjs`, `scripts/test-storage.mjs`, and `scripts/test-share.mjs` · input handling, course progression, legacy data and concurrent best times, and share and download behavior.
+- `scripts/test-gameplay.mjs` and `scripts/test-input.mjs` · Check seating, unplugging, wrong insertions, canceled gestures and timer boundaries.
+- `scripts/test-intro.mjs` · Solve all 24 stages in both modes and check minimum moves, device startup, chains, spare sockets and tray clips.
+- `scripts/test-storage.mjs` and `scripts/test-share.mjs` · Check all five run totals, personal bests, badges, migration, concurrent saves, sharing and downloads.
+- After building, `node scripts/validate-dist.mjs` checks assets and headers and compares the package version with both README release badges, the game menu and structured data.
 
 ## License
 

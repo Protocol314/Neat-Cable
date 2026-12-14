@@ -34,5 +34,4 @@
 
 .loose-handle small { color: var(--text-dim); font-size: 9px; }
 
-.loose-handle[aria-pressed='true'],
 .loose-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

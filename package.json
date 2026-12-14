@@ -1,8 +1,8 @@
 {
   "name": "neat-cable",
   "private": true,
-  "version": "1.0.0",
-  "description": "Neat-Cable is a skeuomorphic server cable management physics puzzle. Zero runtime dependencies.",
+  "version": "2.3.0",
+  "description": "A 24-stage browser physics puzzle with five Time Attack runs and optional Perfect Neat challenges.",
   "type": "module",
   "scripts": {
     "start": "vite",

@@ -1,4 +1,5 @@
 import { CONNECTORS } from '../config/connectors.js';
+import { canSeat } from './port.js';
 import { sfx } from '../audio/sfx.js';
 
 /**
@@ -59,27 +60,23 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     return game.hitConnector(wx, wy, radius / camera.zoom);
   }
 
-  function canSeat(cable, port) {
-    return port && port.type === cable.type && !port.occupiedBy;
-  }
-
-  function dropCandidate(cable) {
+  function dropCandidate(cable, end) {
     const { wx, wy } = st.pointer;
     const r = SNAP_PX / camera.zoom;
     const nearest = game.nearestPortAny(wx, wy, r);
-    if (!nearest || canSeat(cable, nearest)) return nearest;
+    if (!nearest || canSeat(cable, nearest, end)) return nearest;
 
     // A directly aimed socket must reject the wrong plug even near another
     // compatible socket. Outside its opening, keep the forgiving snap radius.
     const directRadius = Math.min(DIRECT_PORT_PX / camera.zoom, CONNECTORS[nearest.type].port.w / 2);
     if (Math.hypot(wx - nearest.x, wy - nearest.y) <= directRadius) return nearest;
-    return game.findSnapPort(cable, wx, wy, r) || nearest;
+    return game.findSnapPort(cable, wx, wy, r, end) || nearest;
   }
 
   function previewCandidate() {
-    const { cable } = st.grabbed;
-    const port = dropCandidate(cable);
-    st.snapPort = canSeat(cable, port) ? port : null;
+    const { cable, end } = st.grabbed;
+    const port = dropCandidate(cable, end);
+    st.snapPort = canSeat(cable, port, end) ? port : null;
   }
 
   function onPointerDown(e) {
@@ -213,7 +210,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
       clearSelection();
       return null;
     }
-    if (!canSeat(cable, port)) {
+    if (!canSeat(cable, port, end)) {
       sfx('dull');
       callbacks.onSeatResult?.('reject', cable, port);
       return 'reject';
@@ -242,7 +239,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
 
   function handleTap(hit) {
     if (st.selected) {
-      const port = dropCandidate(st.selected.cable);
+      const port = dropCandidate(st.selected.cable, st.selected.end);
       if (port) {
         selectPort(port);
         return;
@@ -254,14 +251,14 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
 
   function releaseDrag() {
     const { cable, end } = st.grabbed;
-    const port = dropCandidate(cable);
+    const port = dropCandidate(cable, end);
     const { wx, wy } = st.pointer;
     recordInteraction(dragStart.time);
     st.grabbed = null;
     st.snapPort = null;
     dragStart = null;
 
-    if (canSeat(cable, port)) {
+    if (canSeat(cable, port, end)) {
       insertCable(cable, end, port);
       return;
     }
@@ -273,9 +270,10 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
   function insertCable(cable, end, port) {
     game.seat(cable, end, port);
     if (port.correctCableId === cable.id) {
+      const seatedAt = performance.now();
       sfx('click');
       callbacks.onSeatResult?.('correct', cable, port);
-      game.winCheck();
+      game.winCheck(seatedAt);
       return 'correct';
     }
     game.markWrong(cable, end);
@@ -329,6 +327,8 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
 
   function enterPinch() {
     cancelDrag();
+    // A pinch takes over a pending first gesture without starting the clock.
+    if (!interacted) clearSelection();
     press = null;
     panLast = null;
     st.hover = null;
@@ -435,5 +435,12 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     window.removeEventListener('keyup', onKeyUp);
   }
 
-  return { state: st, update, freeze, dispose, selectConnector, selectPort, clearSelection, detachSelection };
+  return {
+    state: st, update, freeze, dispose, selectConnector, selectPort, clearSelection, detachSelection,
+    // The HUD can preview the exact timestamp that recordInteraction will commit.
+    get pendingSince() {
+      if (interacted) return null;
+      return dragStart?.time ?? (st.selected ? selectionStartedAt : null);
+    },
+  };
 }

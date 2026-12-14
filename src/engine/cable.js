@@ -27,6 +27,8 @@ import { CONNECTORS } from '../config/connectors.js';
  * @property {string} color resolved palette hex
  * @property {string} portAId designated port (equipment/sink side)
  * @property {string} portBId designated port (dense/source side)
+ * @property {string} [alternatePortId] second valid choice for the B endpoint
+ * @property {boolean} [chain] part of an open socket chain
  * @property {[CableEnd, CableEnd]} ends end 0 = particles[0], end 1 = last
  * @property {0|1|null} grabbedEnd
  * @property {CableState} state derived summary (deriveCableState)

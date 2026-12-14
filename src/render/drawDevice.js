@@ -1,6 +1,7 @@
 import { roundRectPath, panelGrad, MONO_FONT } from './lighting.js';
 import { brushedStripes, grainOverlay, screwHead, ventSlots } from './textures.js';
 import { drawPortBase } from './drawPort.js';
+import { coolingStages, drawSample } from './deviceEffects.js';
 
 /**
  * Device sprite factory (Technical Whitepaper §4.5 layer 2).
@@ -51,7 +52,7 @@ function buildSprite(device, opts) {
   for (const port of device.ports) {
     drawPortBase(g, port, port.x - device.x, port.y - device.y, opts);
   }
-  // LED bases in the off state. The lit overlay animates on the active layer.
+  // Only the lamp sockets are baked. The equipment layer supplies the light.
   for (const led of device.leds) {
     g.fillStyle = '#2a2f37';
     g.beginPath();
@@ -231,7 +232,7 @@ function paintNas(g, device) {
       g.fill();
       g.fillStyle = 'rgba(255,255,255,0.05)';
       g.fillRect(12, by, w - 24, 1);
-      g.fillStyle = ((device.seed >> i) & 1) ? '#3ecf8e' : '#2a2f37';
+      g.fillStyle = '#2a2f37';
       g.beginPath();
       g.arc(w - 20, by + 6, 1.7, 0, Math.PI * 2);
       g.fill();
@@ -310,11 +311,11 @@ function paintDisplay(g, device) {
   glare.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = glare;
   g.fillRect(7, 7, w - 14, screenH);
-  // faint terminal lines on screen
-  g.fillStyle = 'rgba(62,207,142,0.12)';
-  for (let i = 0; i < 5; i++) {
-    g.fillRect(16, 18 + i * 10, (((device.seed >> i) & 15) + 3) * (w / 32), 2.5);
-  }
+  g.fillStyle = '#738391';
+  g.font = '600 11px ' + MONO_FONT;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('NO SIGNAL', w / 2, 7 + screenH / 2);
   // recessed port bar under the screen (sockets bake on top of it)
   g.fillStyle = 'rgba(12,14,17,0.85)';
   roundRectPath(g, 10, bodyH - 36, w - 20, 28, 5);
@@ -701,31 +702,7 @@ function paintMicroscope(g, device) {
   g.fill();
   g.fillStyle = '#202c34';
   g.fillRect(screenX + screenW * 0.43, screenY + screenH, screenW * 0.19, chamberY - screenY - screenH);
-  const displayX = screenX + 7, displayY = screenY + 7;
-  const displayW = screenW - 14, displayH = screenH - 14;
-  g.fillStyle = '#182224';
-  g.fillRect(displayX, displayY, displayW, displayH);
-  g.save();
-  g.beginPath();
-  g.rect(displayX, displayY, displayW, displayH);
-  g.clip();
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 5; col++) {
-      const variation = ((device.seed + row * 7 + col * 11) >>> 0) % 5;
-      const x = displayX + displayW * (col + 0.33 + (row % 2) * 0.3) / 5;
-      const y = displayY + displayH * (row + 0.58) / 3;
-      g.beginPath();
-      g.ellipse(x, y, displayW * 0.09, displayH * (0.10 + variation * 0.015), Math.PI / 7, 0, Math.PI * 2);
-      g.fillStyle = `rgba(194,207,203,${0.14 + variation * 0.05})`;
-      g.fill();
-      g.strokeStyle = 'rgba(216,224,221,0.16)';
-      g.lineWidth = 0.7;
-      g.stroke();
-    }
-  }
-  g.restore();
-  g.fillStyle = '#b1bdbb';
-  g.fillRect(displayX + displayW * 0.66, displayY + displayH - 5, displayW * 0.23, 1.1);
+  drawSample(g, device, 0);
 
   // Playable ports stay in the original external service compartment.
   const serviceX = w * 0.43, serviceY = h - 69, serviceW = w * 0.53;
@@ -949,13 +926,7 @@ function paintQuantum(g, device) {
   screwHead(g, 31, 21, 2.5, 0.5);
   screwHead(g, w - 31, 21, 2.5, 1.9);
 
-  const stages = [
-    { y: h * 0.19, width: w * 0.77 },
-    { y: h * 0.30, width: w * 0.67 },
-    { y: h * 0.42, width: w * 0.55 },
-    { y: h * 0.55, width: w * 0.47 },
-    { y: h * 0.68, width: w * 0.35 },
-  ];
+  const stages = coolingStages(w, h);
 
   // Mounting columns and curved, fixed coax runs line the cutaway.
   g.strokeStyle = '#777164';

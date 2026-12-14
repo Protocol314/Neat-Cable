@@ -1,5 +1,6 @@
 import { layParticlesCurve, layParticlesPolyline, setRestLength, deriveCableState } from '../engine/cable.js';
 import { shuffle } from './rng.js';
+import { seedChains } from './puzzlePatterns.js';
 
 /**
  * Mode initial states.
@@ -18,11 +19,10 @@ import { shuffle } from './rng.js';
  * @param {Map<string, import('../engine/port.js').Port>} portsById
  * @param {() => number} rnd
  * @param {{messiness: number}} tier
- * @param {import('../config/levels.js').LevelSpec['intro']} [intro]
- * @param {import('../config/levels.js').LevelSpec['scrambleCycle']} [scrambleCycle]
- * @param {import('../config/levels.js').LevelSpec['looseEndOffsets']} [looseEndOffsets]
+ * @param {import('../config/levels.js').LevelSpec} spec
  */
-export function seedMessyState(cables, scene, portsById, rnd, tier, intro, scrambleCycle, looseEndOffsets) {
+export function seedMessyState(cables, scene, portsById, rnd, tier, spec) {
+  const { intro, scrambleCycle, looseEndOffsets, chains } = spec;
   // End 0 → its own portA: cables emerge from the equipment side.
   for (const c of cables) {
     seatInit(c, 0, portsById.get(c.portAId));
@@ -47,6 +47,8 @@ export function seedMessyState(cables, scene, portsById, rnd, tier, intro, scram
   } else if (intro !== 'match-labels' && scrambleCycle !== 0) {
     rotateLooseEnds(cables, portsById, rnd, tier.messiness);
   }
+
+  if (chains) seedChains(chains, cables, portsById, seatInit);
 
   // Geometry: tangled routes for seated ends, sagging drops for loose ones.
   for (const cable of cables) {

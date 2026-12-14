@@ -1,5 +1,6 @@
 import { COURSE_LEVELS, LEVELS, getLevel, levelsForTier } from '../config/levels.js';
 import { TIER_ORDER, UNLOCK_THRESHOLD, previousTier } from '../config/tiers.js';
+import { compareTime } from '../game/timer.js';
 
 const LEGACY_PROGRESS = 'neatcable.progress.v1';
 const LEGACY_SETTINGS = 'neatcable.settings.v1';
@@ -112,7 +113,6 @@ function importLegacyProgress() {
 
   let durable = true;
   for (const { id, recordRevision, courseGroup } of specs.values()) {
-    const cleaningKey = courseKey(id, 'cleaning');
     for (const palette of PALETTES) {
       // Unversioned times on original stages predate the current timer
       // rules. They remain as clears, and the v1 record itself is untouched.
@@ -122,7 +122,8 @@ function importLegacyProgress() {
         const score = courseGroup && priorTime !== null ? priorTime : 'clear';
         durable = write(entryKey(INITIAL, id, 'cleaning', palette, score), '1') && durable;
       }
-      if (recordRevision) {
+      for (let revision = 2; revision <= recordRevision; revision++) {
+        const cleaningKey = id + '@' + revision;
         const revised = legacy?.[cleaningKey]?.cleaning?.[palette];
         const revisedTime = normalizeTime(revised);
         if (revised === true || revisedTime !== null) {
@@ -165,11 +166,45 @@ function hasClear(records, levelKey, mode) {
   return PALETTES.some(palette => records.has(bucketKey(levelKey, mode, palette)));
 }
 
-/** Cleaning completion in either palette; authored course boards retain their clears after a revision. */
+function hasCourseClear(records, levelId) {
+  const spec = getLevel(levelId);
+  if (!spec?.courseGroup) return hasClear(records, courseKey(levelId, 'cleaning'), 'cleaning');
+  for (let revision = spec.recordRevision ?? 1; revision > 1; revision--) {
+    if (hasClear(records, levelId + '@' + revision, 'cleaning')) return true;
+  }
+  return hasClear(records, levelId, 'cleaning');
+}
+
+/** Clearing any revision of a campaign stage preserves course progression. */
 export function isCourseCleared(levelId) {
-  const records = readProgress();
-  return hasClear(records, courseKey(levelId, 'cleaning'), 'cleaning')
-    || (!!getLevel(levelId)?.courseGroup && hasClear(records, levelId, 'cleaning'));
+  return hasCourseClear(readProgress(), levelId);
+}
+
+// Optional objectives never count toward timed course completion.
+function bonusKey(levelId, mono) {
+  return prefix(generation()) + bucketKey(courseKey(levelId, 'cleaning'), 'bonus', mono ? 'mono' : 'color');
+}
+
+export function saveBonus(levelId, mono) {
+  return write(bonusKey(levelId, mono), '1');
+}
+
+export function hasBonus(levelId, mono) {
+  return read(bonusKey(levelId, mono)) === '1';
+}
+
+// Perfect Neat requires an uninterrupted MONO clear. It is never assembled
+// from checks earned over different attempts.
+function perfectKey(levelId, mode) {
+  return prefix(generation()) + 'perfect:' + bucketKey(courseKey(levelId, mode), mode, 'mono');
+}
+
+export function savePerfect(levelId, mode) {
+  return write(perfectKey(levelId, mode), '1');
+}
+
+export function hasPerfect(levelId, mode) {
+  return read(perfectKey(levelId, mode)) === '1';
 }
 
 /** Check one exact layout, mode, and palette. */
@@ -177,20 +212,25 @@ export function isClearedBucket(levelId, mode, mono) {
   return readProgress().has(bucketKey(courseKey(levelId, mode), mode, mono ? 'mono' : 'color'));
 }
 
-/** Record an untimed Plugging clear. Practice is intentionally untracked. */
+/** Untimed Plugging or a Cleaning clear after switching palettes. */
 export function markCleared(levelId, mode, mono) {
-  if (mode !== 'plugging' || !getLevel(levelId)) return;
-  write(entryKey(generation(), levelId, mode, mono ? 'mono' : 'color', 'clear'), '1');
+  if ((mode !== 'plugging' && mode !== 'cleaning') || !getLevel(levelId)) return;
+  write(entryKey(generation(), courseKey(levelId, mode), mode, mono ? 'mono' : 'color', 'clear'), '1');
 }
 
 /** Store a time if it beats the current layout's best. */
 export function saveBest(levelId, mode, mono, timeMs) {
+  if (mode !== 'cleaning' || !getLevel(levelId)) return false;
+  return saveTime(courseKey(levelId, mode), mono, timeMs);
+}
+
+function saveTime(levelKey, mono, timeMs) {
+  const mode = 'cleaning';
   const time = normalizeTime(timeMs);
-  if (mode !== 'cleaning' || time === null || !getLevel(levelId)) return false;
+  if (time === null) return false;
 
   const epoch = generation();
   const palette = mono ? 'mono' : 'color';
-  const levelKey = courseKey(levelId, mode);
   const bucket = bucketKey(levelKey, mode, palette);
   const previous = readProgress(epoch).get(bucket);
   if (typeof previous === 'number' && time >= previous) return false;
@@ -209,6 +249,33 @@ export function saveBest(levelId, mode, mono, timeMs) {
   return generation() === epoch && readProgress(epoch).get(bucket) === time;
 }
 
+function runKey(course) {
+  const layout = course.levels.map(spec => courseKey(spec.id, 'cleaning')).join('.');
+  return 'run-' + course.id + '@' + layout;
+}
+
+export function getRunBest(course, mono) {
+  const key = bucketKey(runKey(course), 'cleaning', mono ? 'mono' : 'color');
+  const best = readProgress().get(key);
+  return typeof best === 'number' ? best : null;
+}
+
+export function recordRun(run) {
+  const { course, mono, totalMs, splits } = run;
+  if (splits.length !== course.levels.length) return null;
+  const previous = getRunBest(course, mono);
+  saveTime(runKey(course), mono, totalMs);
+  return compareTime(totalMs, previous, getRunBest(course, mono));
+}
+
+export function recordStage(levelId, mono, timeMs) {
+  timeMs = normalizeTime(timeMs);
+  if (timeMs === null) return null;
+  const previous = getBest(levelId, 'cleaning', mono);
+  saveBest(levelId, 'cleaning', mono, timeMs);
+  return compareTime(timeMs, previous, getBest(levelId, 'cleaning', mono));
+}
+
 /** Whether the active progress has no writes pending in memory. */
 export function isProgressPersistent() {
   const start = prefix(generation());
@@ -217,7 +284,7 @@ export function isProgressPersistent() {
 
 function isClearedIn(records, levelId) {
   return hasClear(records, levelId, 'cleaning') || hasClear(records, levelId, 'plugging')
-    || hasClear(records, courseKey(levelId, 'cleaning'), 'cleaning');
+    || hasCourseClear(records, levelId);
 }
 
 /** Any mode and palette, including clears on the previous layout. */

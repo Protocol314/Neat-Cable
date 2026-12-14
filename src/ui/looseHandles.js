@@ -1,9 +1,8 @@
 import { CONNECTORS } from '../config/connectors.js';
-import { connectorTagGeometry } from '../render/drawConnector.js';
-import { layoutLooseHandles, looseHandleWidth, LOOSE_HANDLE_HEIGHT } from './looseHandleLayout.js';
+import { handleEnds, layoutLooseHandles, looseHandleWidth, LOOSE_HANDLE_HEIGHT } from './looseHandleLayout.js';
 import '../styles/loose-handles.css';
 
-/** Place separate touch targets next to overlapping loose plugs without moving the wires. */
+/** Give crowded, tiny or misplaced plugs their own touch targets without moving the wires. */
 export function createLooseHandles(host, game, camera, input, { tags, readableTags }) {
   const layer = document.createElement('div');
   layer.className = 'loose-handles';
@@ -16,7 +15,6 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
   let dirty = true;
   let revision = -1;
   let lastMono;
-  let lastSelected;
 
   function addMarker({ cable, end, number }) {
     const line = document.createElement('span');
@@ -32,29 +30,7 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
 
   function arrange(mono) {
     layer.style.setProperty('--loose-handle-width', `${looseHandleWidth(camera.vh)}px`);
-    const ends = [];
-    game.level.cables.forEach((cable, index) => {
-      if (!cable.dormant) return;
-      cable.ends.forEach((record, end) => {
-        if (record.seatedPortId) return;
-        const point = game.endPos(cable, end);
-        const { x, y } = camera.worldToScreen(point.x, point.y);
-        if (x < 0 || x > camera.vw || y < 0 || y > camera.vh) return;
-        const targets = tags ? game.remainingTargets(cable).map((port) => port.label) : [];
-        const item = { id: `${index}:${end}`, x, y, cable, end, record, number: index + 1, targets };
-        if (targets.length && (readableTags || camera.zoom >= 0.45)) {
-          const prev = cable.particles.at(end === 0 ? 1 : -2);
-          const angle = Math.atan2(prev.y - point.y, prev.x - point.x);
-          const tag = connectorTagGeometry({
-            x: point.x, y: point.y, type: cable.type, angle, zoom: camera.zoom,
-            tag: targets.join('·'), readableTag: readableTags,
-          });
-          const screen = camera.worldToScreen(tag.tx, tag.ty);
-          Object.assign(item, { tagX: screen.x, tagY: screen.y, tagWidth: tag.w * camera.zoom, tagHeight: tag.h * camera.zoom });
-        }
-        ends.push(item);
-      });
-    });
+    const ends = handleEnds(game, camera, { tags, readableTags });
     const origin = host.getBoundingClientRect();
     const blocked = controls.map((element) => element.getBoundingClientRect())
       .filter((rect) => rect.width && rect.height)
@@ -64,7 +40,8 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
         top: rect.top - origin.top,
         bottom: rect.bottom - origin.top,
       }));
-    const layout = layoutLooseHandles(ends, camera.vw, camera.vh, blocked);
+    const sockets = game.level.ports.map((port) => camera.worldToScreen(port.x, port.y));
+    const layout = layoutLooseHandles(ends, camera.vw, camera.vh, blocked, sockets);
     for (const [id, marker] of markers) {
       if (layout.has(id)) continue;
       marker.button.remove();
@@ -80,15 +57,16 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
       markers.set(item.id, marker);
       const { cable, end, number, button, line } = marker;
       const color = mono ? '#9ea7b3' : cable.color;
-      const { targets } = item;
+      const { targets, seated } = item;
       const label = targets.length === 1 ? targets[0] : `C${number}·${end + 1}`;
-      button.textContent = label;
+      button.textContent = seated ? '! ' + seated.label : label;
       if (targets.length > 1) {
         const destinations = document.createElement('small');
         destinations.textContent = targets.join('·');
         button.appendChild(destinations);
       }
-      button.setAttribute('aria-label', `Cable ${number}, ${CONNECTORS[cable.type].label}, end ${end + 1}${targets.length ? `, target ${targets.join(' or ')}` : ''}`);
+      const detail = seated ? ', misplaced at ' + seated.label : targets.length ? ', target ' + targets.join(' or ') : '';
+      button.setAttribute('aria-label', `Cable ${number}, ${CONNECTORS[cable.type].label}, end ${end + 1}${detail}`);
       button.style.setProperty('--loose-handle-color', color);
       button.style.left = `${point.x}px`;
       button.style.top = `${point.y}px`;
@@ -115,13 +93,6 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
         dirty = false;
         revision = camera.rev;
         lastMono = mono;
-      }
-      const selected = input.state.selected;
-      if (moved || selected !== lastSelected) {
-        for (const { cable, end, button } of markers.values()) {
-          button.setAttribute('aria-pressed', String(selected?.cable === cable && selected.end === end));
-        }
-        lastSelected = selected;
       }
       return hiddenTags;
     },

@@ -6,6 +6,8 @@ import { updateSleep, wakeCable, forceDormant } from '../engine/physics/sleep.js
 import { endParticle, deriveCableState, computeBBox } from '../engine/cable.js';
 import { cablePath } from '../render/drawCable.js';
 import { winStatus } from './winCheck.js';
+import { createDeviceStatus } from './deviceStatus.js';
+import { canSeat, remainingPorts } from '../engine/port.js';
 import { sfx } from '../audio/sfx.js';
 
 /**
@@ -37,8 +39,11 @@ export function loadLevel(spec, mode, monochrome) {
     level,
     portsById,
     cablesById,
+    equipment: createDeviceStatus(level),
+    stats: { moves: 0, mistakes: 0 },
+    cleanChain: mode === 'cleaning' && !!spec.chains,
     won: false,
-    /** {cable, end, x, y} while a cable end is grabbed */
+    /** {cable, end, x, y, fromPort} while a cable end is grabbed */
     dragTarget: null,
     /** hooks wired by the play screen */
     onStaticChange: null,
@@ -55,8 +60,9 @@ export function loadLevel(spec, mode, monochrome) {
     if (gl.onStaticChange) gl.onStaticChange();
   }
 
-  function notifyProgress() {
-    if (gl.onProgress) gl.onProgress(winStatus(level.cables, portsById));
+  function notifyProgress(completed = null, seatedAt = null) {
+    const activated = gl.equipment.sync(seatedAt);
+    if (gl.onProgress) gl.onProgress(completed ?? winStatus(level.cables, portsById), activated);
   }
 
   function refreshState(cable) {
@@ -194,12 +200,11 @@ export function loadLevel(spec, mode, monochrome) {
   }
 
   /** The nearest free port of the matching type within r is the snap candidate. */
-  function findSnapPort(cable, wx, wy, r) {
+  function findSnapPort(cable, wx, wy, r, end = cable.grabbedEnd) {
     const near = portGrid.queryCircle(wx, wy, r);
     let best = null, bd = Infinity;
     for (const p of near) {
-      if (p.type !== cable.type) continue;
-      if (p.occupiedBy) continue; // includes this cable's other end
+      if (!canSeat(cable, p, end)) continue;
       const dx = p.x - wx, dy = p.y - wy;
       const d2 = dx * dx + dy * dy;
       if (d2 < bd) { bd = d2; best = p; }
@@ -209,12 +214,7 @@ export function loadLevel(spec, mode, monochrome) {
 
   /** The designated ports this cable still has to fill (for hover hints). */
   function remainingTargets(cable) {
-    const out = [];
-    for (const pid of [cable.portAId, cable.portBId]) {
-      const port = portsById.get(pid);
-      if (port && port.occupiedBy !== cable.id) out.push(port);
-    }
-    return out;
+    return remainingPorts(cable, portsById);
   }
 
   function unseatEnd(cable, end) {
@@ -242,7 +242,7 @@ export function loadLevel(spec, mode, monochrome) {
     cable.grabbedEnd = end;
     cable.sleepFrames = 0;
     refreshState(cable);
-    gl.dragTarget = { cable, end, x: wx, y: wy };
+    gl.dragTarget = { cable, end, x: wx, y: wy, fromPort: original.seatedPortId };
     notifyProgress();
     return original;
   }
@@ -252,7 +252,7 @@ export function loadLevel(spec, mode, monochrome) {
     const port = portsById.get(original.seatedPortId);
     const canRestoreSeat = !!port && !port.occupiedBy;
     if (canRestoreSeat) {
-      seat(cable, end, port);
+      placeEnd(cable, end, port);
       cable.ends[end].wrongAt = original.wrongAt;
     } else {
       cable.grabbedEnd = null;
@@ -283,6 +283,11 @@ export function loadLevel(spec, mode, monochrome) {
 
   /** Physical seat of one end; correctness handling stays in input.js. */
   function seat(cable, end, port) {
+    gl.stats.moves++;
+    placeEnd(cable, end, port);
+  }
+
+  function placeEnd(cable, end, port) {
     if (wakeCable(cable)) notifyStatic();
     unseatEnd(cable, end);
     const rec = cable.ends[end];
@@ -301,6 +306,8 @@ export function loadLevel(spec, mode, monochrome) {
 
   /** Mark a just-seated end wrong (starts the shake; input schedules popOut). */
   function markWrong(cable, end) {
+    gl.stats.mistakes++;
+    if (cable.chain) gl.cleanChain = false;
     cable.ends[end].wrongAt = performance.now();
     refreshState(cable);
     notifyProgress();
@@ -330,6 +337,9 @@ export function loadLevel(spec, mode, monochrome) {
    * end gets a small push away from the socket.
    */
   function dropFree(cable, end, bounceFrom = null, position = null) {
+    gl.stats.moves++;
+    // A canceled grab uses restoreGrab. Only a committed unplug breaks the bonus.
+    if (cable.chain && (gl.dragTarget?.fromPort || cable.ends[end].seatedPortId)) gl.cleanChain = false;
     unseatEnd(cable, end);
     if (cable.grabbedEnd === end) cable.grabbedEnd = null;
     gl.dragTarget = null;
@@ -369,12 +379,12 @@ export function loadLevel(spec, mode, monochrome) {
     port.flashUntil = performance.now() + 450;
   }
 
-  function winCheck() {
+  function winCheck(seatedAt = performance.now()) {
     const ws = winStatus(level.cables, portsById);
-    notifyProgress();
+    notifyProgress(ws, seatedAt);
     if (ws.won && !gl.won) {
       gl.won = true;
-      if (gl.onWin) gl.onWin();
+      if (gl.onWin) gl.onWin(seatedAt);
     }
     return ws.won;
   }

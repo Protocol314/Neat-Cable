@@ -3,7 +3,7 @@ import { createPort } from './port.js';
 /**
  * Device model (Technical Whitepaper §2.3).
  *
- * @typedef {'mac_mini'|'display'|'nas'|'server_1u'|'server_2u'|'switch'|'patch_panel'|'rack_frame'|'pdu'} DeviceKind
+ * @typedef {'mac_mini'|'display'|'nas'|'server_1u'|'server_2u'|'switch'|'patch_panel'|'rack_frame'|'pdu'|'pi_cluster'|'microscope'|'quantum'} DeviceKind
  *
  * @typedef {Object} DeviceLed
  * @property {number} x device-relative

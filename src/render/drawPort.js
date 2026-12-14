@@ -43,6 +43,26 @@ export function drawPortBase(ctx, port, ox, oy, opts = {}) {
   drawContacts(ctx, port.type, ox, oy, w, h);
   ctx.restore();
 
+  if (port.closed) {
+    ctx.fillStyle = '#572327';
+    ctx.strokeStyle = '#ff9b88';
+    ctx.lineWidth = 1.4;
+    roundRectPath(ctx, bx, by, bw, bh, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      ctx.moveTo(ox - 5, oy + 5 * side);
+      ctx.lineTo(ox + 5, oy - 5 * side);
+    }
+    ctx.stroke();
+  } else if (port.partnerId) {
+    ctx.strokeStyle = '#8addff';
+    ctx.lineWidth = 1.6;
+    roundRectPath(ctx, bx, by, bw, bh, 2);
+    ctx.stroke();
+  }
+
   // label under the socket
   if (opts.labels !== false && port.label) {
     ctx.fillStyle = 'rgba(231,235,240,0.5)';

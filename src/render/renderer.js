@@ -1,4 +1,6 @@
 import { drawRoom, drawVignette } from './drawRoom.js';
+import { drawDeviceEffects } from './deviceEffects.js';
+import { boardBounds } from '../engine/camera.js';
 import { drawDevices, invalidateDeviceSprites } from './drawDevice.js';
 import { drawCable } from './drawCable.js';
 import { drawPortOverlay, drawPortMarker } from './drawPort.js';
@@ -7,6 +9,7 @@ import { glowDot, MONO_FONT } from './lighting.js';
 /**
  * Layered-canvas orchestration:
  *   scene: room and device sprites redrawn only on camera change
+ *   effects: equipment activity behind all cables, capped at 24 fps
  *   static: baked paths for sleeping or dormant cables redrawn on camera
  *            change or sleep/wake transitions
  *   active: awake cables, port overlays, link-status LEDs, snap glow, and label
@@ -14,7 +17,7 @@ import { glowDot, MONO_FONT } from './lighting.js';
  * DPR is clamped to 2. View culling uses cable bboxes and device rects.
  *
  * Visibility aids (dense-scene gameplay):
- *   - link LEDs on every occupied designated port: green = correct cable,
+ *   - link LEDs: green = both ends correct, white = one end seated,
  *     blinking red = wrong cable
  *   - the hovered/held cable renders with a bright focus outline
  *   - hover/grab outlines the cable's remaining designated port(s)
@@ -43,7 +46,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
 
   /** @type {Record<string, {canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D}>} */
   const layers = {};
-  for (const name of ['scene', 'static', 'active']) {
+  for (const name of ['scene', 'effects', 'static', 'active']) {
     const canvas = document.createElement('canvas');
     canvas.className = `layer layer--${name}`;
     mount.appendChild(canvas);
@@ -53,8 +56,10 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
   let camRev = -1;
   let sceneDirty = true;
   let staticDirty = true;
-  let brightness = 0;
   let lastMono = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let effectsRevision = -1, lastEffectsAt = 0, wasAnimated = false;
+  let effectsScale = 1, effectsMoving = false;
 
   // ---- adaptive quality (Insane/What The on weak devices) --------------------
   // Watches a frame-time EMA and steps down: full → reduced DPR → no glow FX.
@@ -98,9 +103,12 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
   function resize() {
     const w = mount.clientWidth || 1, h = mount.clientHeight || 1;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+    // Cap the additional transparent instrument layer at about 2 megapixels.
+    effectsScale = Math.min(dpr, Math.sqrt(2e6 / (w * h)));
     for (const l of Object.values(layers)) {
-      l.canvas.width = Math.round(w * dpr);
-      l.canvas.height = Math.round(h * dpr);
+      const scale = l === layers.effects ? effectsScale : dpr;
+      l.canvas.width = Math.round(w * scale);
+      l.canvas.height = Math.round(h * scale);
     }
     camera.setViewport(w, h, dpr);
     sceneDirty = staticDirty = true;
@@ -125,7 +133,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
    * @param {number} now
    */
   let lastHiddenTags = null;
-  function render(now, hiddenTags = null) {
+  function render(now, hiddenTags = null, targets = []) {
     updateQuality(now);
     if (hiddenTags !== lastHiddenTags) { lastHiddenTags = hiddenTags; staticDirty = true; }
     const mono = getMono();
@@ -134,11 +142,17 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
 
     const view = camera.visibleRect();
     const input = getInput();
+    const focused = input.grabbed || input.selected;
+    const touchTargets = compactView?.matches && input.selected;
     const zoom = camera.zoom;
     const portsById = level.portsById;
     const compact = compactView?.matches;
     const benchTags = readableTags || courseGroup === 'maker' || (compact && courseGroup === 'desk');
     const readouts = compact ? [] : null;
+
+    const animate = !lowFx && !reducedMotion.matches;
+    const repaintEffects = sceneDirty || effectsRevision !== game.equipment.revision || animate !== wasAnimated
+      || (effectsMoving && now - lastEffectsAt >= 1000 / 24);
 
     // ---- scene layer (cached) ----------------------------------------------
     if (sceneDirty) {
@@ -152,6 +166,16 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       sceneDirty = false;
     }
 
+    if (repaintEffects) {
+      const l = layers.effects;
+      clearLayer(l);
+      camera.applyTo(l.ctx, effectsScale);
+      effectsMoving = drawDeviceEffects(l.ctx, game.equipment, view, zoom, { now, animate, lowFx });
+      lastEffectsAt = now;
+      effectsRevision = game.equipment.revision;
+      wasAnimated = animate;
+    }
+
     // ---- static cable layer (cached) ----------------------------------------
     if (staticDirty) {
       const l = layers.static;
@@ -159,7 +183,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       camera.applyTo(l.ctx);
       // Color-mode assist markers only change when port occupancy changes,
       // which already marks this layer dirty.
-      if (!mono && lesson !== 'match-labels' && zoom >= 0.35) {
+      if (!game.won && !mono && lesson !== 'match-labels' && zoom >= 0.35) {
         for (const p of level.ports) {
           if (!p.correctCableId) continue;
           if (!portInView(p, view)) continue;
@@ -182,8 +206,8 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     camera.applyTo(l.ctx);
     const ctx = l.ctx;
 
-    // link-status LEDs: green = correct cable seated, blinking red = wrong
-    drawLinkLeds(ctx, now, view, zoom);
+    // Complete links are lit on the equipment layer, below the plug housings.
+    drawSeatFeedback(ctx, now, view, zoom, animate);
 
     // wrong-insert red flashes
     for (const p of level.ports) {
@@ -193,7 +217,20 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     // First Boot keeps the destination visible before the player grabs a cable.
     const markedCable = input.selected || input.hover;
     const guidedCable = (input.grabbed || markedCable)?.cable || (lesson === 'connect' ? level.cables[0] : null);
-    if (readableTags && !game.won) {
+    if (focused && !game.won) {
+      // Keep the destination equipment legible even when the world is zoomed out.
+      ctx.lineWidth = 1.5 / zoom;
+      ctx.strokeStyle = 'rgba(255, 211, 137, 0.8)';
+      for (const device of level.devices) {
+        if (!targets.some((port) => port.deviceId === device.id)) continue;
+        ctx.strokeRect(device.x, device.y, device.w, device.h);
+      }
+      for (const port of targets) {
+        if (port === input.snapPort) continue;
+        drawPortOverlay(ctx, port, 'hover', now);
+        if (!touchTargets && !input.snapPort) queueReadout(ctx, port, zoom, readouts);
+      }
+    } else if (readableTags && !game.won) {
       for (const target of lessonPorts) {
         if (target === input.snapPort || !portInView(target, view)) continue;
         const blocked = target.occupiedBy && target.occupiedBy !== target.correctCableId;
@@ -220,19 +257,22 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       if (input.grabbed && c === input.grabbed.cable) { grabbedCable = c; continue; }
       if (many && c.bbox && !inView(c.bbox, view)) continue;
       const hovered = markedCable?.cable === c;
+      const dimmed = focused && focused.cable !== c;
+      ctx.globalAlpha = dimmed ? 0.2 : 1;
       drawCable(ctx, c, {
         portsById, mono, zoom,
-        showTag, hiddenTags, readableTags: benchTags || (!!courseGroup && hovered),
+        showTag: showTag && !dimmed && !touchTargets, hiddenTags, readableTags: benchTags || (!!courseGroup && hovered),
         hoverEnd: hovered ? markedCable.end : null,
         highlight: !!hovered,
       });
     }
+    ctx.globalAlpha = 1;
     // A selected or hovered dormant cable lives on the static layer. Repaint it here
     // with the focus outline so tracing works at level start too
     if (markedCable?.cable.dormant) {
       drawCable(ctx, markedCable.cable, {
         portsById, mono, zoom,
-        showTag, hiddenTags, readableTags: benchTags || !!courseGroup,
+        showTag: showTag && !touchTargets, hiddenTags, readableTags: benchTags || !!courseGroup,
         hoverEnd: markedCable.end,
         highlight: true,
       });
@@ -246,36 +286,25 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
       });
     }
 
-    drawLeds(ctx, now, view, zoom);
     if (readouts?.length) {
       const placed = [];
       for (const [port, color] of readouts) drawSnapReadout(ctx, port, zoom, color, placed);
     }
-
-    // win brightening
-    if (brightness > 0) {
-      ctx.setTransform(camera.dpr, 0, 0, camera.dpr, 0, 0);
-      ctx.fillStyle = `rgba(255,241,214,${0.07 * brightness})`;
-      ctx.fillRect(0, 0, camera.vw, camera.vh);
-    }
   }
 
-  /** Connection status dot at the corner of every occupied socket. */
-  function drawLinkLeds(ctx, now, view, zoom) {
+  /** A half-connected cable is seated but has no signal yet. */
+  function drawSeatFeedback(ctx, now, view, zoom, animate) {
     const r = Math.max(1.6, Math.min(3.2, 2.6 / Math.max(zoom, 0.4)));
-    const glows = !lowFx && zoom > 0.5;
     for (const p of level.ports) {
       if (!p.occupiedBy) continue;
       if (!portInView(p, view)) continue;
       const correct = p.correctCableId === p.occupiedBy;
       const x = p.x + 9, y = p.y - 9;
       if (correct) {
-        ctx.fillStyle = '#3ecf8e';
-        if (glows) glowDot(ctx, x, y, r * 2.4, '#3ecf8e', 0.35);
+        if (game.equipment.linked.has(p.occupiedBy)) continue;
+        ctx.fillStyle = '#bec9d2';
       } else {
-        // wrong link: hard blink so misplugs read at a glance
-        const on = ((now / 320) % 1) < 0.55;
-        if (!on) continue;
+        if (animate && (now / 320) % 1 >= 0.55) continue;
         ctx.fillStyle = '#e5484d';
         if (!lowFx) glowDot(ctx, x, y, r * 3, '#e5484d', 0.5);
       }
@@ -336,32 +365,6 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     ctx.fillText(port.label, x, y);
   }
 
-  function drawLeds(ctx, now, view, zoom) {
-    if (zoom < 0.25) return;
-    for (const d of level.devices) {
-      if (!d.leds.length) continue;
-      if (d.x + d.w < view.x || d.x > view.x + view.w
-        || d.y + d.h < view.y || d.y > view.y + view.h) continue;
-      for (const led of d.leds) {
-        let on = true;
-        if (led.mode === 'blink') {
-          on = ((now / led.period + led.phase) % 1) < 0.55;
-        } else if (led.mode === 'flicker') {
-          const t1 = (now / (led.period * 0.37) + led.phase) % 1;
-          const t2 = (now / (led.period * 0.13) + led.phase * 3) % 1;
-          on = t1 < 0.42 || t2 < 0.18;
-        }
-        if (!on) continue;
-        const x = d.x + led.x, y = d.y + led.y;
-        if (!lowFx && zoom > 0.45) glowDot(ctx, x, y, 6.5, led.color, 0.5);
-        ctx.fillStyle = led.color;
-        ctx.beginPath();
-        ctx.arc(x, y, 1.9, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-
   /**
    * Draw to an independent context, including after the play layers are removed.
    * @param {CanvasRenderingContext2D} ctx2
@@ -370,7 +373,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
    */
   function renderFullTo(ctx2, W, H, { focused = false, monochrome = getMono() } = {}) {
     const { world } = level;
-    const view = focused ? resultView(level, W / H) : { x: 0, y: 0, w: world.w, h: world.h };
+    const view = focused ? resultView(game, W / H) : { x: 0, y: 0, w: world.w, h: world.h };
     const k = Math.min(W / view.w, H / view.h);
     const ox = (W - view.w * k) / 2 - view.x * k;
     const oy = (H - view.h * k) / 2 - view.y * k;
@@ -381,6 +384,7 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     ctx2.setTransform(k, 0, 0, k, ox, oy);
     drawRoom(ctx2, view, level);
     drawDevices(ctx2, level.devices, view, { labels: settings.labels });
+    drawDeviceEffects(ctx2, game.equipment, view, k);
     for (const c of level.cables) {
       if (focused && c.dormant && !inView(c.bbox, view)) continue;
       if (view.subjectIds) {
@@ -410,43 +414,25 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     dispose,
     markStatic() { staticDirty = true; },
     markScene() { sceneDirty = true; },
-    setBrightness(v) { brightness = v; },
+    get animateEquipment() { return !lowFx && !reducedMotion.matches; },
+    frameCompletion() {
+      camera.fitRegion(boardBounds(game, { includeCurves: true }), {
+        left: 16, right: 16, top: 16, bottom: 102, maxZoom: 2,
+      });
+    },
     get activeCanvas() { return layers.active.canvas; },
   };
 }
 
 const RESULT_SUBJECTS = ['quantum', 'microscope', 'rack_frame', 'pi_cluster', 'mac_mini'];
 
-function insideRack(part, rack) {
-  return part.x >= rack.x && part.x + part.w <= rack.x + rack.w
-    && part.y >= rack.y && part.y + part.h <= rack.y + rack.h;
-}
-
 /** Fit the connected devices, with a closer equipment view for wide stages. */
-function resultView({ world, devices, portsById, cables }, aspect) {
-  const linkedIds = new Set(cables.flatMap(({ portAId, portBId }) => [
-    portsById.get(portAId).deviceId,
-    portsById.get(portBId).deviceId,
-  ]));
-  const linked = devices.filter((device) => linkedIds.has(device.id));
-  const cabinets = devices.filter((device) => device.kind === 'rack_frame'
-    && linked.some((part) => insideRack(part, device)));
-  const subjects = [...linked, ...cabinets];
-  if (!subjects.length) return { x: 0, y: 0, w: world.w, h: world.h };
-
-  let left = Math.min(...subjects.map((d) => d.x));
-  let right = Math.max(...subjects.map((d) => d.x + d.w));
-  let top = Math.min(...subjects.map((d) => d.y));
-  let bottom = Math.max(...subjects.map((d) => d.y + d.h));
-  for (const { particles } of cables) {
-    for (const { x, y } of particles) {
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    }
-  }
-
+function resultView(game, aspect) {
+  const { world } = game.level;
+  const { subjects, racks } = game.equipment;
+  const bounds = boardBounds(game, { includeCurves: true });
+  let left = bounds.x, right = left + bounds.w;
+  let top = bounds.y, bottom = top + bounds.h;
   let subjectIds;
   if (subjects.length > 2 && right - left > (bottom - top) * aspect * 1.35) {
     const kind = RESULT_SUBJECTS.find((name) => subjects.some((device) => device.kind === name));
@@ -454,9 +440,8 @@ function resultView({ world, devices, portsById, cables }, aspect) {
     ({ x: left, y: top } = subject);
     right = left + subject.w;
     bottom = top + subject.h;
-    subjectIds = new Set(subject.kind === 'rack_frame'
-      ? linked.filter((part) => insideRack(part, subject)).map((part) => part.id)
-      : [subject.id]);
+    const rack = racks.find(({ device }) => device === subject);
+    subjectIds = new Set(rack ? rack.modules.map(({ device }) => device.id) : [subject.id]);
   }
 
   const h = Math.max(bottom - top + 96, (right - left + 96) / aspect);

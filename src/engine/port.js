@@ -14,6 +14,9 @@
  * @property {'src'|'sink'|null} role signal direction for video/USB realism pairing
  * @property {string} label printed socket label, e.g. 'B07'
  * @property {number} flashUntil timestamp (ms) until which the wrong-insert red flash renders
+ * @property {boolean} [closed] unavailable for the duration of this puzzle
+ * @property {string} [partnerId] equivalent socket for the same cable end
+ * @property {boolean} [secondary] counted together with the primary socket
  */
 
 /**
@@ -36,4 +39,23 @@ export function createPort({ id, deviceId, type, x, y, angle = Math.PI / 2, labe
     label,
     flashUntil: 0,
   };
+}
+
+export function canSeat(cable, port, end) {
+  if (!port || port.closed || port.type !== cable.type || port.occupiedBy) return false;
+  return !port.partnerId || port.correctCableId !== cable.id
+    || !cable.ends.some((record, i) => i !== end && record.seatedPortId === port.partnerId);
+}
+
+export function remainingPorts(cable, portsById) {
+  const targets = [];
+  const a = portsById.get(cable.portAId);
+  const b = portsById.get(cable.portBId);
+  const alternate = portsById.get(cable.alternatePortId);
+  if (a && a.occupiedBy !== cable.id) targets.push(a);
+  if (b && b.occupiedBy !== cable.id && alternate?.occupiedBy !== cable.id) {
+    targets.push(b);
+    if (alternate) targets.push(alternate);
+  }
+  return targets;
 }

@@ -1,5 +1,6 @@
 import { MONO_CABLE_COLOR } from '../config/palette.js';
 import { drawConnector } from './drawConnector.js';
+import { remainingPorts } from '../engine/port.js';
 
 /**
  * Skeuomorphic cable rendering.
@@ -89,11 +90,7 @@ export function strokeCableStack(ctx, path, gauge, color, { lod = 0, highlight =
  * @returns {string|null}
  */
 function pendingTag(cable, portsById) {
-  const labels = [];
-  for (const pid of [cable.portAId, cable.portBId]) {
-    const port = portsById.get(pid);
-    if (port && port.occupiedBy !== cable.id) labels.push(port.label);
-  }
+  const labels = remainingPorts(cable, portsById).map((p) => p.label);
   return labels.length ? labels.join('·') : null;
 }
 

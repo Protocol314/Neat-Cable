@@ -1,8 +1,10 @@
 import { navigate } from '../router.js';
 import { session } from '../../game/store.js';
-import { MODES } from '../../game/modes.js';
+import { TRAY_CHALLENGE } from '../../game/modes.js';
+import { startRun } from '../../game/runs.js';
+import { resultMeta } from '../resultMeta.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
-import { formatMs } from '../../game/timer.js';
+import { formatResult, formatSeconds } from '../../game/timer.js';
 import { canvasToBlob } from '../../share/capture.js';
 import { canShareImage, copyResultText, downloadBlob, getPlayUrl, shareImage } from '../../share/share.js';
 import { sfx } from '../../audio/sfx.js';
@@ -20,11 +22,13 @@ import { sfx } from '../../audio/sfx.js';
 export function mount(root, { returnTo } = {}) {
   const r = session.get().lastResult;
   const courseIndex = COURSE_LEVELS.findIndex(({ id }) => id === r?.spec?.id);
-  if (courseIndex < 0) {
+  const routing = r?.mode === 'routing' && r.spec?.id === TRAY_CHALLENGE.id;
+  if (courseIndex < 0 && !routing) {
     navigate('menu');
     return () => {};
   }
-  const { spec, mode, mono, timeMs, best, isRecord, persistent, stageLabel } = r;
+  const { spec, mode, run, runScore, precision, persistent } = r;
+  const { score, title, scope, caption, shareText } = resultMeta(r);
 
   const screen = document.createElement('div');
   screen.className = 'screen result';
@@ -38,34 +42,33 @@ export function mount(root, { returnTo } = {}) {
 
   const sub = document.createElement('p');
   sub.className = 'tier-label';
-  sub.textContent = `${stageLabel} · ${spec.title} · ${MODES[mode].label.toUpperCase()}`;
+  sub.textContent = [scope, title, caption].join(' · ');
   screen.appendChild(sub);
 
-  if (mono) {
-    const badge = document.createElement('span');
-    badge.className = 'result__badge';
-    badge.textContent = 'MONOCHROME MODE';
-    screen.appendChild(badge);
+  if (run && !runScore) {
+    const line = document.createElement('p');
+    line.className = 'result__run';
+    line.textContent = run.course.title + ' ' + run.splits.length + '/' + run.course.levels.length
+      + (run.splits.length > 1 ? ' · TOTAL ' + formatResult(run.totalMs) : '');
+    screen.append(line);
   }
-
-  if (timeMs != null) {
-    const times = document.createElement('div');
-    times.className = 'result__times';
-    times.append(timeBlock('Time', formatMs(timeMs)));
-    if (best != null) times.append(timeBlock('Best', formatMs(best)));
-    screen.appendChild(times);
-    if (isRecord) {
-      const rec = document.createElement('div');
-      rec.className = 'result__record';
-      rec.textContent = '★ New Record!';
-      screen.appendChild(rec);
+  if (score) {
+    showTime(screen, score);
+    if (r.mixed) {
+      const note = document.createElement('p');
+      note.className = 'result__note';
+      note.textContent = 'Stage cleared. Keep one cable color setting throughout to set a best time.';
+      screen.append(note);
     }
   } else {
     const done = document.createElement('div');
     done.className = 'result__record';
-    done.textContent = mode === 'practice' ? 'PRACTICE COMPLETE' : 'ALL LINKED · UNTIMED RUN';
+    done.textContent = routing ? 'ALL CLIPS LOCKED' : mode === 'practice' ? 'PRACTICE COMPLETE' : 'ALL LINKED · UNTIMED RUN';
     screen.appendChild(done);
   }
+
+  if (runScore) showSplits(screen, run);
+  else if (precision) showPrecision(screen, precision);
 
   if (persistent === false) {
     const note = document.createElement('p');
@@ -77,36 +80,43 @@ export function mount(root, { returnTo } = {}) {
   const buttons = document.createElement('div');
   buttons.className = 'result__buttons';
 
-  buttons.append(
-    // Retry and Next use the current session palette.
-    btn('Retry', 'btn', () => {
-      sfx('ui');
-      navigate('play', { levelId: spec.id, mode, returnTo });
-    }),
-  );
-
-  const next = COURSE_LEVELS[courseIndex + 1];
-  const canAdvance = next && (mode !== 'practice' || next.intro);
-  if (canAdvance) {
+  if (run && !runScore) {
     buttons.append(
-      btn('Next →', 'btn btn--primary', () => {
+      btn('Continue →', 'btn btn--primary', () => { sfx('ui'); navigate('play', { run }); }),
+      btn('End run', 'btn btn--ghost', () => {
+        if (!window.confirm('End ' + run.course.title + '? Only completed stage records will be kept.')) return;
         sfx('ui');
-        navigate('play', { levelId: next.id, mode, returnTo });
+        navigate('runs', { focusRun: run.course.id });
       }),
     );
-  } else if (mode !== 'practice') {
-    buttons.append(btn('Choose a level', 'btn btn--primary', () => {
+  } else {
+    buttons.append(btn(run ? 'Retry run' : 'Retry', 'btn', () => {
       sfx('ui');
-      navigate('levelSelect');
+      if (run) navigate('play', { run: startRun(run.course, run.mono) });
+      else if (routing) navigate('routing');
+      else navigate('play', { levelId: spec.id, mode, returnTo });
     }));
+
+    const next = !routing && COURSE_LEVELS[courseIndex + 1];
+    if (run) {
+      buttons.append(btn('Time Attack', 'btn btn--primary', () => {
+        sfx('ui');
+        navigate('runs', { focusRun: run.course.id });
+      }));
+    } else if (next && (mode !== 'practice' || next.intro)) {
+      buttons.append(btn('Next →', 'btn btn--primary', () => {
+        sfx('ui');
+        navigate('play', { levelId: next.id, mode, returnTo });
+      }));
+    } else if (mode !== 'practice') {
+      buttons.append(btn('Choose a level', 'btn btn--primary', () => {
+        sfx('ui');
+        navigate('levelSelect', { focusLevel: spec.id });
+      }));
+    }
+    buttons.append(btn('Menu', 'btn btn--ghost', () => { sfx('ui'); navigate('menu'); }));
   }
 
-  buttons.append(btn('Menu', 'btn btn--ghost', () => {
-    sfx('ui');
-    navigate('menu');
-  }));
-
-  const shareText = `Neat-Cable · ${spec.title} (${stageLabel}) · ${MODES[mode].label}${timeMs != null ? ` · ${formatMs(timeMs)}` : ''}${mono ? ' · MONOCHROME' : ''}`;
   const playUrl = getPlayUrl();
   const resultText = shareText + '\n' + playUrl;
   const exportButtons = document.createElement('div');
@@ -125,7 +135,8 @@ export function mount(root, { returnTo } = {}) {
 
   let blob = null, cardUrl = null, disposed = false;
   const downloadButton = btn('Save PNG', 'btn', () => {
-    say(downloadBlob(blob, `neat-cable-${spec.id}.png`) ? 'Download started.' : 'PNG download unavailable.');
+    const id = runScore ? run.course.id + '-run' : spec.id;
+    say(downloadBlob(blob, `neat-cable-${id}.png`) ? 'Download started.' : 'PNG download unavailable.');
   });
   downloadButton.disabled = true;
   const shareButton = btn('Share Image', 'btn', async () => {
@@ -168,7 +179,7 @@ export function mount(root, { returnTo } = {}) {
       if (disposed) return;
       const img = document.createElement('img');
       img.className = 'result__card';
-      img.alt = spec.title + ' completed, Neat-Cable result card';
+      img.alt = shareText;
       cardUrl = URL.createObjectURL(png);
       img.src = cardUrl;
       img.width = card.width;
@@ -198,17 +209,81 @@ export function mount(root, { returnTo } = {}) {
   };
 }
 
-function timeBlock(labelText, value) {
-  const b = document.createElement('div');
-  b.className = 'result__time-block';
-  const l = document.createElement('span');
-  l.className = 'result__time-label';
-  l.textContent = labelText;
-  const v = document.createElement('span');
-  v.className = 'result__time-value timer';
-  v.textContent = value;
-  b.append(l, v);
-  return b;
+function showTime(screen, score, includeTime = true) {
+  if (includeTime) {
+    const time = document.createElement('strong');
+    time.className = 'result__time timer';
+    time.textContent = formatResult(score.timeMs);
+    screen.append(time);
+  }
+  if (score.previous != null) {
+    const row = document.createElement('div');
+    row.className = 'result__delta';
+    const reference = document.createElement('span');
+    reference.textContent = (score.improvementMs ? 'PREVIOUS ' : 'BEST ') + formatResult(score.previous);
+    const delta = document.createElement('span');
+    delta.textContent = score.improvementMs ? 'IMPROVED ' + formatSeconds(score.improvementMs)
+      : '+' + formatSeconds(score.behindMs);
+    if (score.improvementMs) delta.className = 'earned';
+    row.append(reference, delta);
+    screen.append(row);
+  }
+  if (!score.behindMs) {
+    const record = document.createElement('p');
+    record.className = 'result__record';
+    record.textContent = (score.improvementMs ? '★ ' : '') + score.label;
+    screen.append(record);
+  }
+}
+
+function showPrecision(screen, precision) {
+  const box = document.createElement('section');
+  box.className = 'precision';
+  const heading = document.createElement('h2');
+  const earned = precision.checks.filter(check => check.ok).length;
+  const status = precision.perfect ? '★ PERFECT NEAT' : `PERFECT NEAT · ${earned}/${precision.checks.length}`;
+  heading.textContent = status;
+  if (precision.perfect) heading.className = 'earned';
+  box.append(heading);
+  for (const check of precision.checks) {
+    const item = document.createElement('span');
+    if (check.ok) item.className = 'earned';
+    item.textContent = (check.ok ? '✓ ' : '○ ') + check.label;
+    if (check.detail) item.textContent += ' ' + check.detail;
+    box.append(item);
+  }
+  for (const check of precision.checks) {
+    if (check.ok || !check.hint) continue;
+    const hint = document.createElement('p');
+    hint.textContent = check.hint;
+    box.append(hint);
+  }
+  screen.append(box);
+}
+
+function showSplits(screen, run) {
+  const details = document.createElement('details');
+  details.className = 'splits';
+  const summary = document.createElement('summary');
+  const perfect = run.splits.filter(split => split.precision.perfect).length;
+  const allPerfect = perfect === run.splits.length;
+  summary.textContent = 'Stage times · ' + perfect + '/' + run.splits.length
+    + (allPerfect ? ' ★ PERFECT NEAT' : ' perfect');
+  if (allPerfect) summary.className = 'earned';
+  details.append(summary);
+  for (const { spec, score, precision } of run.splits) {
+    const row = document.createElement('details');
+    const label = document.createElement('summary');
+    const time = document.createElement('span');
+    time.className = 'timer';
+    time.textContent = formatResult(score.timeMs);
+    label.append(time, String(spec.index).padStart(2, '0') + ' ' + spec.title + (precision.perfect ? ' ★' : ''));
+    row.append(label);
+    showTime(row, score, false);
+    showPrecision(row, precision);
+    details.append(row);
+  }
+  screen.append(details);
 }
 
 function btn(text, cls, onClick) {

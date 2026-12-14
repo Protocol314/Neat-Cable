@@ -22,7 +22,9 @@
  * @property {number} [recordRevision] record bucket for a materially changed stage
  * @property {'desk'|'maker'|'rack'|'research'} [courseGroup] campaign section
  * @property {string} [courseHint] guidance for the mechanic introduced by this course
- * @property {0|2|3} [scrambleCycle] length of the authored swap, or zero for loose ends
+ * @property {0|2|3} [scrambleCycle] length of the authored swap, or zero for no closed cycle
+ * @property {string[][]} [chains] open port chains in solution order (Cleaning)
+ * @property {{closed:string, spares:[string,string]}} [outage] replacement sockets on the same device
  * @property {Record<string, number>} [looseEndOffsets] horizontal world offsets for loose Cleaning ends, by target port label
  */
 
@@ -97,25 +99,39 @@ const COURSE_ADDITIONS = [
   { id: 'course-15', tier: 'easy', index: 6, title: 'Desk Handoff', seed: 66301, sceneTemplateId: 'course-desk-handoff', cableCount: 4, courseGroup: 'desk', scrambleCycle: 0, courseHint: 'Trace each cable to the right device before comparing socket labels.' },
 
   { id: 'course-04', tier: 'middle', index: 7, title: 'Bench Power', seed: 65111, sceneTemplateId: 'course-bench-power', cableCount: 4, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Power and data plugs have different shapes. Match each end to its port ID.' },
-  { id: 'course-05', tier: 'middle', index: 8, title: 'Board Links', seed: 65233, sceneTemplateId: 'course-board-links', cableCount: 5, courseGroup: 'maker', scrambleCycle: 0, courseHint: 'Read the letter for the device, then the port number.' },
+  { id: 'course-05', tier: 'middle', index: 8, title: 'Board Links', seed: 65233, sceneTemplateId: 'course-board-links', cableCount: 5, recordRevision: 2, courseGroup: 'maker', scrambleCycle: 0,
+    chains: [['D03', 'D04', 'D05']],
+    courseHint: 'Move each plug straight to its free socket for a Clean Chain.' },
   { id: 'course-16', tier: 'middle', index: 9, title: 'Bench Switch', seed: 66403, sceneTemplateId: 'course-bench-switch', cableCount: 6, recordRevision: 2, courseGroup: 'maker', scrambleCycle: 0, looseEndOffsets: { A01: -240, B03: 40 }, courseHint: 'Check the row above the bench for network sockets.' },
   { id: 'course-06', tier: 'middle', index: 10, title: 'Swap the Pair', seed: 65309, sceneTemplateId: 'course-swap-pair', cableCount: 6, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Two plugs trade places. Unplug one before moving the other.' },
   { id: 'course-17', tier: 'middle', index: 11, title: 'Bench Console', seed: 66509, sceneTemplateId: 'course-bench-console', cableCount: 7, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Work through the console and bench one device at a time.' },
-  { id: 'course-07', tier: 'middle', index: 12, title: 'Maker Handoff', seed: 65413, sceneTemplateId: 'course-maker-handoff', cableCount: 8, courseGroup: 'maker', scrambleCycle: 2, courseHint: 'Clear the swapped pair, then finish the bench links.' },
+  { id: 'course-07', tier: 'middle', index: 12, title: 'Maker Handoff', seed: 65413, sceneTemplateId: 'course-maker-handoff', cableCount: 8, recordRevision: 2, courseGroup: 'maker', scrambleCycle: 0,
+    chains: [['A01', 'A04', 'A06']],
+    courseHint: 'Follow the empty network socket. Move each plug directly for a Clean Chain.' },
 
   { id: 'course-18', tier: 'hard', index: 13, title: 'Rack Intake', seed: 66601, sceneTemplateId: 'course-rack-intake', cableCount: 8, courseGroup: 'rack', scrambleCycle: 0, courseHint: 'Find the right rack module before reading its individual socket labels.' },
   { id: 'course-08', tier: 'hard', index: 14, title: 'Rack Service', seed: 65521, sceneTemplateId: 'course-rack-service', cableCount: 8, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Follow the port IDs across the numbered rack modules.' },
-  { id: 'course-09', tier: 'hard', index: 15, title: 'Patch and Power', seed: 65617, sceneTemplateId: 'course-patch-power', cableCount: 10, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'Work through one port bank at a time, from data to power.' },
+  { id: 'course-09', tier: 'hard', index: 15, title: 'Patch and Power', seed: 65617, sceneTemplateId: 'course-patch-power', cableCount: 10, recordRevision: 2, courseGroup: 'rack', scrambleCycle: 0,
+    chains: [['B02', 'B03', 'B04', 'B06']],
+    courseHint: 'Clear four network sockets in sequence. Start with the empty one.' },
   { id: 'course-19', tier: 'hard', index: 16, title: 'Optical Patch', seed: 66703, sceneTemplateId: 'course-optical-patch', cableCount: 11, recordRevision: 2, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The optical switch uses both network and fiber sockets. Check the connector shape first.' },
-  { id: 'course-20', tier: 'hard', index: 17, title: 'Cross Rack', seed: 66809, sceneTemplateId: 'course-cross-rack', cableCount: 12, courseGroup: 'rack', scrambleCycle: 2, courseHint: 'The correct socket may be on the other rack. Check the device letter before the number.' },
+  { id: 'course-20', tier: 'hard', index: 17, title: 'Cross Rack', seed: 66809, sceneTemplateId: 'course-cross-rack', cableCount: 12, recordRevision: 2, courseGroup: 'rack', scrambleCycle: 2,
+    outage: { closed: 'C01', spares: ['C02', 'C06'] },
+    courseHint: 'C01 is offline. Route its link through C02 or C06.' },
   { id: 'course-10', tier: 'hard', index: 18, title: 'Rack Uplink', seed: 65701, sceneTemplateId: 'course-rack-uplink', cableCount: 14, courseGroup: 'rack', scrambleCycle: 3, courseHint: 'One loose end is enough to free a three-port cycle.' },
 
   { id: 'course-11', tier: 'insane', index: 19, title: 'Beam Alignment', seed: 65809, sceneTemplateId: 'course-beam-alignment', cableCount: 12, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace links between the microscope and its service equipment.' },
-  { id: 'course-21', tier: 'insane', index: 20, title: 'Service Console', seed: 66923, sceneTemplateId: 'course-service-console', cableCount: 13, recordRevision: 2, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Separate the instrument links from the bench links before tracing each label.' },
+  { id: 'course-21', tier: 'insane', index: 20, title: 'Service Console', seed: 66923, sceneTemplateId: 'course-service-console', cableCount: 13, recordRevision: 3, courseGroup: 'research', scrambleCycle: 0,
+    chains: [['B05', 'C03', 'C04', 'H03']],
+    courseHint: 'Follow the empty network socket across the lab.' },
   { id: 'course-22', tier: 'insane', index: 21, title: 'Fiber Bench', seed: 67003, sceneTemplateId: 'course-fiber-bench', cableCount: 15, courseGroup: 'research', scrambleCycle: 3, courseHint: 'The rack has two kinds of optical equipment. Read the port IDs to confirm the endpoint.' },
   { id: 'course-12', tier: 'insane', index: 22, title: 'Cryostat Control', seed: 65921, sceneTemplateId: 'course-cryostat-control', cableCount: 17, recordRevision: 2, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Follow the cryostat service ports across equipment groups.' },
-  { id: 'course-23', tier: 'insane', index: 23, title: 'Twin Instruments', seed: 67111, sceneTemplateId: 'course-twin-instruments', cableCount: 19, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Trace one instrument at a time across the shared rack.' },
-  { id: 'course-24', tier: 'insane', index: 24, title: 'Cold Start Audit', seed: 67211, sceneTemplateId: 'course-cold-start-audit', cableCount: 20, courseGroup: 'research', scrambleCycle: 3, courseHint: 'Free the blocked cycle, then clear one bank of sockets at a time.' },
+  { id: 'course-23', tier: 'insane', index: 23, title: 'Twin Instruments', seed: 67111, sceneTemplateId: 'course-twin-instruments', cableCount: 19, recordRevision: 2, courseGroup: 'research', scrambleCycle: 0,
+    chains: [['F01', 'F02', 'F04'], ['C07', 'C09', 'C11', 'C12']],
+    courseHint: 'Power and fiber each have a chain. Start at either open socket.' },
+  { id: 'course-24', tier: 'insane', index: 24, title: 'Cold Start Audit', seed: 67211, sceneTemplateId: 'course-cold-start-audit', cableCount: 20, recordRevision: 2, courseGroup: 'research', scrambleCycle: 3,
+    chains: [['B04', 'C02', 'C03', 'C05']],
+    courseHint: 'Free one power plug. Move the network plugs directly for a Clean Chain.' },
 ];
 
 /** The campaign revisits the same three introduction entries as the archive. */

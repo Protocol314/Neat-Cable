@@ -9,16 +9,20 @@ import { session } from '../game/store.js';
 const screens = {
   menu: () => import('./screens/menu.js'),
   levelSelect: () => import('./screens/levelSelect.js'),
+  runs: () => import('./screens/runs.js'),
   play: () => import('./screens/play.js'),
+  routing: () => import('./screens/routing.js'),
   result: () => import('./screens/result.js'),
   settings: () => import('./screens/settings.js'),
 };
 
 /** Per-screen document titles (play.js overrides with the stage name). */
 const TITLES = {
-  menu: 'Neat-Cable | Server Cable Management Puzzle',
+  menu: 'Neat-Cable | Cable Untangling Puzzle',
   levelSelect: 'Select Level · Neat-Cable',
+  runs: 'Time Attack · Neat-Cable',
   play: 'Playing · Neat-Cable',
+  routing: 'Cable Tray · Neat-Cable',
   result: 'NEAT! · Neat-Cable',
   settings: 'Settings · Neat-Cable',
 };

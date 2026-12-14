@@ -1,7 +1,7 @@
 {
-  "name": "Neat-Cable | Server Cable Management Puzzle",
+  "name": "Neat-Cable | Cable Untangling Puzzle",
   "short_name": "Neat-Cable",
-  "description": "Untangle and reconnect cables across 24 stages, from home desks to research labs.",
+  "description": "Untangle cables across 24 stages. Race through five Time Attack runs or go for Perfect Neat in MONO.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d0f12",

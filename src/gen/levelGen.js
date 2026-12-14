@@ -1,6 +1,7 @@
 import { mulberry32, shuffle } from './rng.js';
 import { buildScene } from './sceneTemplates.js';
 import { seedMessyState, stageUnplugged } from './mess.js';
+import { applyOutage } from './puzzlePatterns.js';
 import { createCable, setRestLength } from '../engine/cable.js';
 import { CABLE_PALETTE, hexToHue } from '../config/palette.js';
 import { TIER_PARAMS } from '../config/tiers.js';
@@ -59,18 +60,21 @@ export function levelGen(spec, mode, monochrome) {
   const portsById = new Map(scene.allPorts.map((p) => [p.id, p]));
 
   const cables = assignCables(scene, spec.cableCount, rnd, tier);
+  if (mode === 'cleaning' && spec.outage) applyOutage(spec.outage, cables, scene.allPorts);
 
   // Reachability guarantee: restLength >= dist(portA, portB) + bounded slack
   for (const c of cables) {
     const a = portsById.get(c.portAId);
     const b = portsById.get(c.portBId);
-    const need = Math.hypot(b.x - a.x, b.y - a.y);
+    const alternate = portsById.get(c.alternatePortId);
+    const need = Math.max(Math.hypot(b.x - a.x, b.y - a.y),
+      alternate ? Math.hypot(alternate.x - a.x, alternate.y - a.y) : 0);
     const slack = Math.min(SLACK_MAX, Math.max(SLACK_MIN, need * SLACK_RATIO));
     setRestLength(c, Math.max(minLenFor(c), need + slack));
   }
 
   if (mode === 'cleaning') {
-    seedMessyState(cables, scene, portsById, rnd, tier, spec.intro, spec.scrambleCycle, spec.looseEndOffsets);
+    seedMessyState(cables, scene, portsById, rnd, tier, spec);
   } else {
     stageUnplugged(cables, scene, portsById, rnd, tier);
   }

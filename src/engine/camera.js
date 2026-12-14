@@ -5,6 +5,33 @@
  * invalidate its cached layers.
  */
 
+/**
+ * Keep every target and plug reachable. Compact screens prioritize touch
+ * spacing. Larger screens and the final shot include the equipment housings.
+ */
+export function boardBounds(game, { portsOnly = false, includeCurves = false } = {}) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  function include({ x, y, w = 0, h = 0 }) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + w);
+    bottom = Math.max(bottom, y + h);
+  }
+  if (!portsOnly) game.equipment.subjects.forEach(include);
+  for (const cable of game.level.cables) {
+    if (includeCurves) cable.particles.forEach(include);
+    else {
+      include(game.endPos(cable, 0));
+      include(game.endPos(cable, 1));
+      include(game.portsById.get(cable.portAId));
+      include(game.portsById.get(cable.portBId));
+      if (cable.alternatePortId) include(game.portsById.get(cable.alternatePortId));
+    }
+  }
+  if (left === Infinity) return { x: 0, y: 0, w: game.level.world.w, h: game.level.world.h };
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
 export function createCamera() {
   const cam = {
     x: 0, y: 0,            // world-space center of the view
@@ -86,11 +113,11 @@ export function createCamera() {
      * Install the world transform on a 2D context (includes DPR).
      * @param {CanvasRenderingContext2D} ctx
      */
-    applyTo(ctx) {
-      const k = cam.dpr * cam.zoom;
+    applyTo(ctx, scale = cam.dpr) {
+      const k = scale * cam.zoom;
       ctx.setTransform(k, 0, 0, k,
-        cam.dpr * (cam.vw / 2 - cam.x * cam.zoom),
-        cam.dpr * (cam.vh / 2 - cam.y * cam.zoom));
+        scale * (cam.vw / 2 - cam.x * cam.zoom),
+        scale * (cam.vh / 2 - cam.y * cam.zoom));
     },
 
     /** @returns {{x:number, y:number, w:number, h:number}} visible world rect */
@@ -111,6 +138,14 @@ export function createCamera() {
       cam.y += before.y - after.y;
       cam.clamp();
       cam.rev++;
+    },
+
+    /** The zoom buttons follow the nearest destination. Pinch and wheel keep their own anchors. */
+    zoomToSelection(factor, targets, end) {
+      const distance = (p) => (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2;
+      const anchor = targets.reduce((best, p) => !best || distance(p) < distance(best) ? p : best, null) ?? end;
+      cam.zoomAt(cam.vw / 2, cam.vh / 2, factor);
+      if (anchor) cam.centerOn(anchor.x, anchor.y);
     },
 
     /**
@@ -158,9 +193,10 @@ export function createCamera() {
  * @param {number} h minimap CSS height
  * @param {{world:{w:number,h:number,floorY:number}, devices:Array}} level
  * @param {ReturnType<typeof createCamera>} camera
+ * @param {{x: number, y: number}[]} [targets] Highlighted destination ports.
  * @returns {{k:number, ox:number, oy:number}}
  */
-export function drawMinimap(ctx, w, h, level, camera) {
+export function drawMinimap(ctx, w, h, level, camera, targets = []) {
   const { world, devices } = level;
   ctx.clearRect(0, 0, w, h);
   const k = Math.min(w / world.w, h / world.h) * 0.92;
@@ -186,6 +222,16 @@ export function drawMinimap(ctx, w, h, level, camera) {
   ctx.strokeStyle = '#e6a13c';
   ctx.lineWidth = 1.2;
   ctx.strokeRect(ox + v.x * k, oy + v.y * k, v.w * k, v.h * k);
+
+  for (const port of targets) {
+    ctx.beginPath();
+    ctx.arc(ox + port.x * k, oy + port.y * k, 4, 0, 2 * Math.PI);
+    ctx.fillStyle = '#ffbf54';
+    ctx.fill();
+    ctx.strokeStyle = '#0b0d10';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
 
   return { k, ox, oy };
 }
