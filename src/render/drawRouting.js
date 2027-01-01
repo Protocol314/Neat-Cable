@@ -108,13 +108,12 @@ function drawWire(g, wire, mono, selected) {
   }
 }
 
-/** The completed compact view fits the existing landscape PNG window. */
-export function drawRouting(canvas, board, mono, preview = null, card = false) {
+export function drawRouting(canvas, board, mono, preview = null) {
   const g = canvas.getContext('2d');
   g.save();
   g.fillStyle = '#0e141b';
   g.fillRect(0, 0, canvas.width, canvas.height);
-  const scale = Math.min(canvas.width / BOARD.w, canvas.height / (card ? 384 : BOARD.h));
+  const scale = Math.min(canvas.width / BOARD.w, canvas.height / BOARD.h);
   g.translate((canvas.width - scale * BOARD.w) / 2, 0);
   g.scale(scale, scale);
   chassis(g, board);

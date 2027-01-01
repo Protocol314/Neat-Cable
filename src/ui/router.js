@@ -10,6 +10,8 @@ const screens = {
   menu: () => import('./screens/menu.js'),
   levelSelect: () => import('./screens/levelSelect.js'),
   runs: () => import('./screens/runs.js'),
+  daily: () => import('./screens/challenge.js'),
+  challenge: () => import('./screens/challenge.js'),
   play: () => import('./screens/play.js'),
   routing: () => import('./screens/routing.js'),
   result: () => import('./screens/result.js'),
@@ -21,6 +23,8 @@ const TITLES = {
   menu: 'Neat-Cable | Cable Untangling Puzzle',
   levelSelect: 'Select Level · Neat-Cable',
   runs: 'Time Attack · Neat-Cable',
+  daily: 'Daily Challenge · Neat-Cable',
+  challenge: 'Challenge · Neat-Cable',
   play: 'Playing · Neat-Cable',
   routing: 'Cable Tray · Neat-Cable',
   result: 'NEAT! · Neat-Cable',
@@ -37,6 +41,9 @@ let seq = 0;
  * @param {Object} [params]
  */
 export function navigate(name, params = {}) {
+  if (lastRoute?.name === 'challenge' && name !== 'challenge' && location.hash.startsWith('#challenge')) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
   session.set({ route: { name, params } });
 }
 
@@ -44,7 +51,13 @@ export function navigate(name, params = {}) {
 export function initRouter(rootEl) {
   root = rootEl;
   session.subscribe(onState);
-  onState(session.get());
+  const openLink = () => {
+    if (location.hash.startsWith('#challenge')) navigate('challenge', { hash: location.hash });
+    else if (lastRoute?.name === 'challenge') navigate('menu');
+  };
+  window.addEventListener('hashchange', openLink);
+  if (location.hash.startsWith('#challenge')) openLink();
+  else onState(session.get());
 }
 
 async function onState(state) {

@@ -14,21 +14,22 @@ import '../../styles/routing.css';
 const mode = 'routing', stageLabel = 'BONUS';
 const pct = (n, extent) => (100 * n / extent) + '%';
 
-export function mount(root) {
+export function mount(root, { challenge } = {}) {
   const board = createRoutingClips();
-  let mono = session.get().monochrome, monoPure = mono;
+  const initialMono = challenge?.mono ?? session.get().monochrome;
+  let mono = initialMono, mixed = false;
   let drag = null, timer = 0;
   const host = document.createElement('div');
   host.className = 'screen routing';
   root.append(host);
   const hud = createHUD(host, {
-    spec, mode, stageLabel,
+    spec, mode, stageLabel, challenge,
     onMenu: () => { if (!board.complete) navigate('levelSelect', { focusLevel: spec.id }); },
     onReset: reset,
     onToggleMono() {
-      if (board.complete) return;
+      if (board.complete || challenge) return;
       mono = !mono;
-      monoPure = monoPure && mono;
+      mixed = true;
       setMonochrome(mono);
       paint();
     },
@@ -176,19 +177,23 @@ export function mount(root) {
       : tray ? 'Wrong tray · ' + wire.cable.id + ' needs ' + wire.tray.name : 'Drop the tag onto a tray.';
     paint(message);
     if (board.complete) {
+      const monoPure = mono && !mixed;
       const precision = measurePrecision(spec, mode, board.stats, monoPure);
       saveBonus(spec.id, monoPure);
       if (precision.perfect) savePerfect(spec.id, mode);
       sfx('chime');
       hud.setLesson('All four clips locked.');
       status.textContent = '✓ DATA 2/2  ·  ✓ POWER 2/2';
-      const result = { spec, mode, mono: monoPure, stageLabel, precision, persistent: isProgressPersistent() };
+      const result = { spec, mode, mono: monoPure, stageLabel, precision, challenge, mixed, persistent: isProgressPersistent() };
       session.set({ lastResult: { ...result, renderCard() {
-        const playCanvas = document.createElement('canvas');
-        playCanvas.width = RESULT_SCENE_SIZE.w;
-        playCanvas.height = RESULT_SCENE_SIZE.h;
-        drawRouting(playCanvas, board, monoPure, null, true);
-        return buildResultCard({ ...result, playCanvas });
+        const snapshot = (state, palette) => {
+          const pane = document.createElement('canvas');
+          pane.width = RESULT_SCENE_SIZE.w;
+          pane.height = RESULT_SCENE_SIZE.h;
+          drawRouting(pane, state, palette);
+          return pane;
+        };
+        return buildResultCard({ ...result, beforeCanvas: snapshot(createRoutingClips(), initialMono), playCanvas: snapshot(board, mono) });
       } } });
       results.focus({ preventScroll: true });
       timer = setTimeout(showResult, 1050);
@@ -206,7 +211,7 @@ export function mount(root) {
   }
 
   function reset() {
-    if (!board.complete) navigate('routing');
+    if (!board.complete) navigate('routing', { challenge });
   }
   function keyDown(e) {
     if (board.complete || e.altKey || e.ctrlKey || e.metaKey) return;

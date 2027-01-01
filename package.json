@@ -1,15 +1,15 @@
 {
   "name": "neat-cable",
   "private": true,
-  "version": "2.3.0",
-  "description": "A 24-stage browser physics puzzle with five Time Attack runs and optional Perfect Neat challenges.",
+  "version": "2.4.0",
+  "description": "A cable puzzle for the browser with 24 stages, five Time Attack runs, a Daily Challenge and shareable puzzles.",
   "type": "module",
   "scripts": {
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/validate-levels.mjs && node scripts/test-gameplay.mjs && node scripts/test-input.mjs && node scripts/test-intro.mjs && node scripts/test-storage.mjs && node scripts/test-share.mjs"
+    "test": "node scripts/validate-levels.mjs && node scripts/test-gameplay.mjs && node scripts/test-input.mjs && node scripts/test-intro.mjs && node scripts/test-daily.mjs && node scripts/test-storage.mjs && node scripts/test-share.mjs && node scripts/test-challenge.mjs && node scripts/test-card.mjs"
   },
   "devDependencies": {
     "vite": "7.3.8"

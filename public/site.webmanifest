@@ -1,7 +1,7 @@
 {
   "name": "Neat-Cable | Cable Untangling Puzzle",
   "short_name": "Neat-Cable",
-  "description": "Untangle cables across 24 stages. Race through five Time Attack runs or go for Perfect Neat in MONO.",
+  "description": "Untangle cables across 24 stages, try the Daily Challenge and invite a friend to beat your time.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d0f12",

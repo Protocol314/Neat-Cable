@@ -102,6 +102,7 @@ function pendingTag(cable, portsById) {
  *   portsById: Map<string, import('../engine/port.js').Port>,
  *   mono: boolean,
  *   zoom: number,
+ *   thumbnail?: boolean,
  *   showTag?: boolean,
  *   readableTags?: boolean,
  *   hiddenTags?: Set<object>|null,
@@ -112,9 +113,12 @@ function pendingTag(cable, portsById) {
  */
 export function drawCable(ctx, cable, opts) {
   const path = cable.bakedPath || cablePath(cable.particles);
-  const color = opts.mono ? MONO_CABLE_COLOR : cable.color;
-  const lod = opts.zoom < 0.32 ? 2 : opts.zoom < 0.65 ? 1 : 0;
-  strokeCableStack(ctx, path, cable.gauge, color, { lod, highlight: !!opts.highlight });
+  // Keep each lead visible when a whole board is scaled to half a phone screen.
+  const monoColor = opts.thumbnail ? '#a1afbe' : MONO_CABLE_COLOR;
+  const color = opts.mono ? monoColor : cable.color;
+  const gauge = opts.thumbnail ? Math.max(cable.gauge, 4 / opts.zoom) : cable.gauge;
+  const lod = opts.thumbnail ? 0 : opts.zoom < 0.32 ? 2 : opts.zoom < 0.65 ? 1 : 0;
+  strokeCableStack(ctx, path, gauge, color, { lod, highlight: !!opts.highlight });
 
   const P = cable.particles;
   for (let end = 0; end < 2; end++) {

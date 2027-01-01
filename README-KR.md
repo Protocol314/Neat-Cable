@@ -1,10 +1,10 @@
 # Neat-Cable (한국어)
 
-[![웹 정식 출시 v2.3.0](https://img.shields.io/badge/release-v2.3.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.3.0)
+[![웹 정식 출시 v2.4.0](https://img.shields.io/badge/release-v2.4.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.4.0)
 [![GitHub 스타](https://img.shields.io/github/stars/Protocol314/Neat-Cable?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/stargazers)
 [![GitHub 최근 커밋](https://img.shields.io/github/last-commit/Protocol314/Neat-Cable/main?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/commits/main/)
 
-**복잡한 전선을 정리하는 게임.** 얽힌 케이블을 풀고 양쪽 끝을 맞는 포트에 꽂으세요. 책상에서 양자 연구실까지 이어지는 스테이지를 클리어하고 "NEAT!" 결과를 공유할 수 있습니다.
+**복잡한 전선을 정리하는 게임.** 책상에서 양자 연구실까지, 얽힌 케이블을 풀고 양쪽 끝을 맞는 포트에 꽂으세요. 매일 새 퍼즐을 풀거나 친구에게 도전 링크를 보내 기록을 겨뤄 보세요.
 
 **[브라우저에서 Neat-Cable 플레이](https://neat-cable.jtech-co.workers.dev/)** · [로컬에서 실행](#실행-방법)
 
@@ -30,6 +30,14 @@
 케이블 하나는 서로 다른 두 장비를 연결합니다. 양쪽 끝을 어느 방향으로 꽂아도 됩니다. 맞는 포트에 꽂으면 딸깍 소리와 함께 고정됩니다. 모양만 맞는 다른 포트에 꽂으면 빨간색으로 깜박이다가 빠집니다. 모양이 다르거나 이미 사용 중인 포트, 고장 난 포트에는 꽂을 수 없습니다.
 
 연결이 끝나면 스위치의 링크 표시등이 켜지고 모니터가 부팅되며 전자현미경의 시료가 선명해집니다. 연구실에서는 **POWER**, **CONTROL**, **DATA**별로 남은 연결을 확인할 수 있습니다. 어느 그룹부터 끝내도 됩니다.
+
+### 일일 도전
+
+**DAILY CHALLENGE**에서 **COLOR** 또는 **MONO**를 고르고 **PLAY DAILY**를 누르세요. 매일 **한국 시간 오전 9시(UTC 00:00)**에 퍼즐이 바뀝니다. 같은 날짜에는 모두가 같은 Cleaning 퍼즐로 시간을 겨룹니다.
+
+- 일일 최고 기록은 날짜와 색상별로 따로 저장합니다. 일일 도전은 기본 24단계의 진행도에 영향을 주지 않습니다.
+- 어느 색상으로든 그날 처음 완료하면 **Streak**(연속 클리어 일수)가 하루 늘어납니다. 같은 날 다시 풀면 최고 기록만 갱신할 수 있습니다. 하루를 건너뛰면 다음 퍼즐로 바뀔 때 연속 기록이 끊깁니다.
+- 지난 날짜의 링크로 플레이하거나 퍼즐이 바뀐 뒤에 완료하면 **DAILY REPLAY**로 처리합니다. 걸린 시간은 표시되지만 최고 기록과 연속 일수에는 반영하지 않습니다.
 
 ### 구간 타임어택
 
@@ -59,11 +67,20 @@
 |---|---|
 | **NO MISTAKES** | 잘못된 포트에 꽂거나 다른 트레이를 선택하지 않습니다. |
 | **MINIMAL MOVES** | 최소 조작으로 완료합니다. 서로 포트를 막고 있어 먼저 플러그 하나를 빼야 하는 경우에는 그 한 번도 최소 조작에 포함됩니다. |
-| **CLEAN CHAIN** | Cleaning 8·12·15·20·23·24단계에서 연쇄로 연결된 플러그를 각각 제 포트로 바로 옮깁니다. |
+| **CLEAN CHAIN** | Cleaning 8·12·15·20·23·24단계와 연쇄 퍼즐이 있는 일일 도전에서 각 플러그를 제 포트로 바로 옮깁니다. |
 | **PERFECT ROUTING** | 보너스 보드의 정리 클립 4개를 모두 고정합니다. |
 | **MONO CLEAR** | 처음부터 끝까지 MONO를 유지합니다. |
 
 **LEVELS → BONUS → Cable Tray**는 24단계 코스와 별개로 즐기는 보너스 퍼즐입니다. 시간 제한 없이 케이블 태그 4개를 DATA와 POWER 트레이에 맞춰 정리하세요. 태그를 끌어 놓거나 태그와 트레이를 차례로 선택합니다. **Undo clip**으로 마지막 클립을 풀 수 있습니다.
+
+### 도전 링크와 결과 카드
+
+결과 화면에서 **Copy Challenge Link**를 눌러 링크를 보내세요. 친구는 퍼즐을 미리 보고 **ACCEPT CHALLENGE**를 눌러 같은 배치·모드·색상으로 플레이할 수 있습니다. 링크에 담긴 시간은 친구의 완주 시간과 비교할 때만 쓰며 친구의 최고 기록에 저장하지 않습니다.
+
+- 개별 단계와 연습 퍼즐, Cable Tray, 일일 도전을 공유할 수 있습니다. 타임어택 도중에는 방금 끝낸 단계를, 완주 후에는 코스 전체와 합산 시간을 공유합니다.
+- 플레이 도중 색상을 바꾸면 일반 게임 링크만 공유할 수 있습니다. 형식이 잘못됐거나 미래 날짜 또는 호환되지 않는 배치 버전을 가리키는 링크에는 **CHALLENGE UNAVAILABLE**이 표시됩니다.
+
+기기에서 생성하는 1200×900 결과 카드에는 정리 전후 모습이 **BEFORE**와 **AFTER**로 나란히 담깁니다. 완주 카드에는 마지막 단계와 합산 시간이, 일일 도전 카드에는 날짜와 함께 연속 일수 또는 **DAILY REPLAY**가 표시됩니다. **Save PNG**로 이미지를 저장하거나 **Copy Result & Link**로 결과 문구와 링크를 복사하세요. 지원 기기에서는 **Share Image**를 눌러 공유할 앱을 선택할 수 있습니다.
 
 ### 조작
 
@@ -101,17 +118,17 @@ Vite는 정적 파일을 `dist/`에 생성합니다. 상대 경로를 사용하�
 
 게임은 같은 출처에서 리소스를 요청하고 시스템 폰트를 사용합니다. 배포판의 Content Security Policy는 같은 출처의 스크립트와 연결을 허용합니다. Vite 개발 서버는 핫 리로드에 필요한 WebSocket 연결을 별도로 허용합니다.
 
-### 진행도와 공유
+### 진행도 저장
 
-현재 사이트의 브라우저 저장소에 진행도, 단계·구간별 최고 기록, 도전 배지와 설정을 저장합니다. 이전 형식의 호환 기록과 설정은 원본을 보존한 채 가져옵니다. 배치가 바뀐 단계도 기존 클리어는 인정하며, 변경된 단계와 해당 단계가 포함된 구간의 최고 기록은 별도로 집계합니다. **SETTINGS → Reset Progress**는 진행도, 기록, 배지를 지우고 환경설정은 유지합니다. 게임은 계정, 광고 쿠키, 분석 스크립트를 사용하지 않습니다.
+진행도, 단계·구간·일일 최고 기록, 도전 배지와 설정은 현재 브라우저의 사이트 저장소에 보관합니다. 저장에 실패하면 새 진행도는 현재 탭에서만 유지됩니다. **SETTINGS → Reset Progress**로 진행도, 최고 기록, 연속 일수와 배지를 지워도 환경설정은 유지됩니다.
+
+이전 형식의 호환 기록과 설정은 원본을 보존한 채 가져옵니다. 배치가 바뀐 단계도 기존 클리어는 인정하며, 변경된 단계와 해당 단계가 포함된 구간의 최고 기록은 별도로 집계합니다. 게임은 계정, 광고 쿠키, 분석 스크립트를 사용하지 않습니다.
 
 Cloudflare가 게임을 호스팅하고 페이지 제공에 필요한 네트워크 요청을 처리합니다. [Cloudflare 개인정보 처리 안내](https://www.cloudflare.com/privacypolicy/)
 
-결과 카드는 기기에서 생성합니다. **Save PNG**로 카드를 저장하거나 **Copy Result & Link**로 기록과 공개 플레이 링크를 복사할 수 있습니다. 지원 브라우저에서 **Share Image**를 누르면 시스템 공유창이 열리며, 여기서 선택한 앱으로 결과를 전달합니다.
-
 ### SEO / 메타
 
-README와 소셜 미리보기는 `public/og.jpg`의 동일한 1200×630 표지를 사용합니다. 번들에는 JSON-LD(`VideoGame`), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`도 들어 있습니다. 공개 주소를 정할 때 `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, `scripts/test-share.mjs`의 주소를 함께 갱신합니다.
+README와 소셜 미리보기는 `public/og.jpg`의 동일한 1200×630 표지를 사용합니다. 번들에는 JSON-LD(`VideoGame`), noscript 설명, `404.html`, `robots.txt`, `sitemap.xml`, `site.webmanifest`도 들어 있습니다. 공개 주소를 정할 때 `index.html`, `public/sitemap.xml`, `public/robots.txt`, `worker.js`, `src/share/share.js`, `scripts/test-share.mjs`, `scripts/test-challenge.mjs`의 주소를 함께 갱신합니다.
 
 ## 아키텍처
 
@@ -120,13 +137,13 @@ src/
 ├── config/          커넥터, 팔레트, 난이도 설정, 단계별 배치와 퍼즐 규칙
 ├── engine/          고정 타임스텝 루프, 카메라(팬/줌/미니맵), 포인터 FSM + Seat State Machine,
 │   └── physics/     Verlet 적분, 거리/표면 제약, sleep/bake
-├── gen/             mulberry32 RNG, 씬 템플릿, 결정론적 레벨 빌더, 초기 케이블 배치
+├── gen/             시드 기반 레벨 생성, 장면 템플릿, 초기 케이블 배치, 일일 퍼즐 선정
 ├── render/          캔버스 레이어, 장비 기동 효과, 케이블과 포트, 트레이 렌더링
 ├── game/            세션, 장비 상태, 클리어와 정밀 도전 판정, 타이머, 구간별 기록 합산
-├── ui/              화면 전환, 단계 및 구간 선택, 연결 도우미, 트레이, HUD, 결과 카드
-├── share/           장면 캡처, 시스템 공유, 텍스트 복사, PNG 다운로드
+├── ui/              화면 전환, 단계 및 구간 선택, 도전 미리보기, 연결 도우미, 트레이, HUD, 결과 카드
+├── share/           도전 링크, 정리 전후 캡처, 시스템 공유, 텍스트 복사, PNG 다운로드
 ├── audio/           신시사이즈 SFX(Web Audio, 오디오 파일 없음)
-└── storage/         브라우저 진행도, 도전 배지, 단계·구간별 기록, 환경설정
+└── storage/         진행도, 도전 배지, 단계·구간·일일 기록, 연속 일수, 환경설정
 ```
 
 ### 동작 원리
@@ -142,7 +159,9 @@ src/
 - `scripts/validate-levels.mjs` · 두 모드에서 매니페스트, 연결·도달 조건, 초기 상태, 결정론과 월드 경계를 검증합니다.
 - `scripts/test-gameplay.mjs`, `scripts/test-input.mjs` · 플러그 연결과 분리, 오삽입, 취소한 제스처, 타이머 시작과 종료를 검증합니다.
 - `scripts/test-intro.mjs` · 24단계의 두 모드, 최소 조작 풀이, 장비 작동, 연쇄 퍼즐, 예비 포트와 트레이 클립을 검증합니다.
-- `scripts/test-storage.mjs`, `scripts/test-share.mjs` · 5개 코스의 시간 합산, 최고 기록 비교, 배지, 이전 데이터 이관, 동시 저장, 공유와 다운로드를 검증합니다.
+- `scripts/test-daily.mjs` · UTC 날짜 전환과 일일 퍼즐 128개의 배치 중복 여부, 풀이 가능성, 작은 화면에서의 터치 선택을 검증합니다.
+- `scripts/test-storage.mjs` · 단계·구간·일일 기록, 연속 일수, 배지, 이전 데이터 이관, 초기화와 동시 저장을 검증합니다.
+- `scripts/test-challenge.mjs`, `scripts/test-share.mjs`, `scripts/test-card.mjs` · 도전 링크 판별, 목표 시간 비교, 공유, 다운로드, 정리 전후 카드를 검증합니다.
 - 빌드 후 `node scripts/validate-dist.mjs`로 배포 파일과 보안 헤더를 검사하고 패키지, 두 README의 릴리스 배지, 게임 메뉴 및 구조화 데이터의 버전이 일치하는지 확인합니다.
 
 ## 라이선스

@@ -2,10 +2,10 @@ import { MODES } from '../game/modes.js';
 import { formatResult, formatSeconds } from '../game/timer.js';
 
 // A final run shares the aggregate. Intermediate cards belong to the stage.
-export function resultMeta({ spec, stageLabel, mode, mono, mixed, precision, stageScore, runScore, run }) {
+export function resultMeta({ spec, stageLabel, mode, mono, mixed, precision, stageScore, runScore, run, streak }) {
   const score = runScore || stageScore;
   const title = runScore ? run.course.title : spec.title;
-  const scope = runScore ? 'COURSE ' + run.course.range : stageLabel;
+  const scope = runScore ? 'COURSE ' + run.course.range : spec.dailyDate ? 'DAILY · ' + spec.dailyDate : stageLabel;
   const count = runScore ? run.splits.length + ' STAGES'
     : spec.cableCount + (spec.cableCount === 1 ? ' CABLE' : ' CABLES');
   const palette = mono ? 'MONO' : mixed ? 'MIXED' : 'COLOR';
@@ -15,5 +15,6 @@ export function resultMeta({ spec, stageLabel, mode, mono, mixed, precision, sta
   if (score) parts.push(formatResult(score.timeMs));
   if (score?.improvementMs) parts.push('NEW BEST · Improved by ' + formatSeconds(score.improvementMs));
   if (perfect) parts.push('PERFECT NEAT');
+  if (spec?.dailyDate && streak != null) parts.push(streak + ' DAY STREAK');
   return { score, title, scope, count, caption, perfect, shareText: parts.join(' · ') };
 }

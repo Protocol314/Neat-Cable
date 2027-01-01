@@ -35,6 +35,128 @@ function storage(initial = {}) {
 let caseId = 0;
 const fresh = () => import('../src/storage/progress.js?case=' + (++caseId));
 const legacyProgress = (levels) => JSON.stringify({ v: 1, levels });
+const daySpec = (dailyDate, recordRevision = 1) => ({ dailyDate, id: 'daily-' + dailyDate, recordRevision });
+
+test('daily personal bests persist separately by day, palette and layout without advancing the course', async () => {
+  storage();
+  const p = await fresh();
+  const spec = daySpec('2028-02-29');
+  assert.equal(p.recordDaily(spec, false, 8102.2).label, 'FIRST CLEAR');
+  assert.equal(p.recordDaily(spec, false, 8102).label, 'BEST MATCHED');
+  assert.equal(p.recordDaily(spec, false, 8000).improvementMs, 102);
+  assert.equal(p.recordDaily(spec, false, 8001).behindMs, 1);
+  assert.equal(p.getDailyBest(spec, true), null);
+  assert.equal(p.getDailyBest(daySpec('2028-03-01'), false), null);
+  assert.equal(p.getDailyBest(daySpec(spec.dailyDate, 2), false), null);
+  p.recordDaily(spec, true, 9000);
+  p.recordDaily(daySpec(spec.dailyDate, 2), false, 1000);
+  const again = await fresh();
+  assert.equal(again.getDailyBest(spec, false), 8000);
+  assert.equal(again.getDailyBest(spec, true), 9000);
+  assert.equal(again.dailyStreak(spec.dailyDate), 1);
+  assert.equal(again.totalCleared(), 0);
+  assert.equal(again.isCourseCleared(spec.id), false);
+  assert.equal(again.getRunBest(RUNS[0], false), null);
+  again.resetAllProgress();
+  const reset = await fresh();
+  assert.equal(reset.dailyStreak(spec.dailyDate), 0);
+  assert.equal(reset.getDailyBest(spec, false), null);
+  assert.equal(reset.getDailyBest(spec, true), null);
+});
+
+test('UTC streaks count distinct completed dates across palettes, leap days and year boundaries', async () => {
+  storage();
+  const p = await fresh();
+  p.recordDaily(daySpec('2027-12-31'), false, 101);
+  p.recordDaily(daySpec('2028-01-01'), true, 102);
+  p.recordDaily(daySpec('2028-02-28'), true, 130);
+  p.recordDaily(daySpec('2028-02-29'), false, 108);
+  p.recordDaily(daySpec('2028-03-01'), true, 138);
+  assert.equal(p.dailyStreak('2027-12-30'), 0);
+  assert.equal(p.dailyStreak('2027-12-31'), 1);
+  assert.equal(p.dailyStreak('2028-01-02'), 2);
+  assert.equal(p.dailyStreak('2028-01-03'), 0);
+  assert.equal(p.dailyStreak('2028-02-29'), 2);
+  assert.equal(p.dailyStreak('2028-03-01'), 3);
+  assert.equal(p.dailyStreak('2028-03-02'), 3);
+  assert.equal(p.dailyStreak('2028-03-03'), 0);
+  assert.equal(p.getDailyBest(daySpec('2027-12-31'), false), 101);
+});
+
+test('invalid daily records cannot create a streak or overwrite course data', async () => {
+  const { store } = storage({
+    [PROGRESS + 'initial:daily-2027-02-29@1:daily:mono:130']: '1',
+    [PROGRESS + 'initial:daily-2027-03-01@1:daily:mono:clear']: '1',
+  });
+  const p = await fresh();
+  const spec = daySpec('2027-03-01');
+  const before = store.size;
+  for (const invalid of [null, daySpec('2027-02-29'), daySpec('2027-03-01', 0),
+    daySpec('2027-03-01', 1.5), { ...spec, id: 'easy-01' }]) {
+    assert.equal(p.recordDaily(invalid, false, 123), null);
+  }
+  for (const invalid of [-1, NaN, '123', Infinity]) assert.equal(p.recordDaily(spec, true, invalid), null);
+  assert.equal(p.recordDaily(spec, 'mono', 123), null);
+  assert.equal(store.size, before);
+  assert.equal(p.getDailyBest(spec, true), null);
+  assert.equal(p.dailyStreak(spec.dailyDate), 0);
+});
+
+test('concurrent daily clears keep the quickest result and reset isolates in-flight writes', async () => {
+  const spec = daySpec('2028-03-01');
+  for (const [outer, inner] of [[1600, 700], [700, 1600], [700, null]]) {
+    const { mock } = storage();
+    const first = await fresh();
+    const second = await fresh();
+    mock.beforeWrite = () => {
+      mock.beforeWrite = null;
+      if (inner === null) second.resetAllProgress();
+      else second.recordDaily(spec, true, inner);
+    };
+    first.recordDaily(spec, true, outer);
+    const again = await fresh();
+    assert.equal(again.getDailyBest(spec, true), inner === null ? null : 700);
+    assert.equal(again.dailyStreak(spec.dailyDate), inner === null ? 0 : 1);
+  }
+});
+
+test('daily records survive a failed write in the current tab and preserve the durable record', async () => {
+  const { mock } = storage();
+  const p = await fresh();
+  const spec = daySpec('2028-03-01');
+  p.recordDaily(spec, false, 500);
+  mock.beforeWrite = () => { throw new Error('quota reached'); };
+  assert.equal(p.recordDaily(spec, false, 400).improvementMs, 100);
+  assert.equal(p.getDailyBest(spec, false), 400);
+  assert.equal(p.isProgressPersistent(), false);
+  p.recordDaily(daySpec('2028-03-02'), true, 900);
+  assert.equal(p.dailyStreak('2028-03-02'), 2);
+  const reopened = await fresh();
+  assert.equal(reopened.getDailyBest(spec, false), 500);
+  assert.equal(reopened.dailyStreak('2028-03-02'), 1);
+});
+
+test('one course snapshot serves a whole selection screen and fresh reads see later records', async () => {
+  const { mock } = storage();
+  const p = await fresh();
+  const spec = COURSE_LEVELS[0];
+  p.recordStage(spec.id, true, 900);
+  p.markCleared(spec.id, 'plugging', true);
+  p.recordDaily(daySpec('2028-01-01'), true, 123);
+  const key = mock.key;
+  let reads = 0;
+  mock.key = index => { reads++; return key(index); };
+  const progress = p.courseProgress();
+  for (const { id } of COURSE_LEVELS) {
+    assert.equal(progress.isCourseCleared(id), id === spec.id);
+    assert.equal(progress.isClearedBucket(id, 'plugging', true), id === spec.id);
+    assert.equal(progress.getBest(id, 'cleaning', true), id === spec.id ? 900 : null);
+  }
+  assert.equal(reads, mock.length);
+  p.recordStage(spec.id, true, 800);
+  assert.equal(progress.getBest(spec.id, 'cleaning', true), 900);
+  assert.equal(p.getBest(spec.id, 'cleaning', true), 800);
+});
 
 test('stage results distinguish first, improved, tied and slower down to one millisecond', async () => {
   storage();

@@ -13,20 +13,21 @@ import { MODES } from '../game/modes.js';
  *   mode: 'cleaning'|'plugging'|'practice'|'view'|'routing',
  *   stageLabel: string,
  *   run?: object,
+ *   challenge?: object,
  *   onMenu: () => void,
  *   onReset: () => void,
  *   onToggleMono: () => void,
  * }} opts
  */
-export function createHUD(host, { spec, mode, stageLabel, run, onMenu, onReset, onToggleMono }) {
+export function createHUD(host, { spec, mode, stageLabel, run, challenge, onMenu, onReset, onToggleMono }) {
   const hud = document.createElement('div');
   hud.className = 'hud';
 
   const menuBtn = mkBtn('MENU', onMenu);
   const resetBtn = mkBtn(run ? 'RESTART' : 'RESET', onReset);
+  if (run || challenge) hud.classList.add('hud--run');
   if (run) {
     resetBtn.title = 'Restart the entire run';
-    hud.classList.add('hud--run');
   }
 
   const title = document.createElement('div');
@@ -34,14 +35,16 @@ export function createHUD(host, { spec, mode, stageLabel, run, onMenu, onReset, 
   const lvEl = document.createElement('div');
   lvEl.className = 'hud__level';
   lvEl.textContent = spec.title;
-  if (run) {
+  if (run || challenge) {
     const step = document.createElement('span');
-    step.textContent = `RUN ${run.splits.length + 1}/${run.course.levels.length}`;
+    step.textContent = run ? `RUN ${run.splits.length + 1}/${run.course.levels.length}`
+      : spec.dailyDate ? 'DAILY' : 'CHALLENGE';
     lvEl.prepend(step);
   }
   const subEl = document.createElement('div');
   subEl.className = 'hud__sub';
   subEl.textContent = run ? run.course.title + (run.mono ? ' · MONO' : ' · COLOR') : `${stageLabel} · ${MODES[mode].label}`;
+  if (challenge && !run) subEl.textContent += challenge.mono ? ' · MONO' : ' · COLOR';
   title.append(lvEl, subEl);
 
   const monoBtn = document.createElement('button');
@@ -74,7 +77,7 @@ export function createHUD(host, { spec, mode, stageLabel, run, onMenu, onReset, 
   }
 
   hud.append(menuBtn, title);
-  if (!run) hud.append(monoBtn);
+  if (!run && !challenge) hud.append(monoBtn);
   hud.append(progress, timer, resetBtn);
   host.appendChild(hud);
 

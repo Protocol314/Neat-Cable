@@ -1,10 +1,10 @@
 # Neat-Cable
 
-[![Web release v2.3.0](https://img.shields.io/badge/release-v2.3.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.3.0)
+[![Web release v2.4.0](https://img.shields.io/badge/release-v2.4.0-238636?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/releases/tag/v2.4.0)
 [![GitHub stars](https://img.shields.io/github/stars/Protocol314/Neat-Cable?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/stargazers)
 [![GitHub last commit](https://img.shields.io/github/last-commit/Protocol314/Neat-Cable/main?style=flat&logo=github)](https://github.com/Protocol314/Neat-Cable/commits/main/)
 
-**Untangle the cables. Match every port.** Start at a cluttered desk and work your way to a quantum lab in this browser physics puzzle. Clear each stage and share your "NEAT!" result.
+**Untangle the cables. Match every port.** Work your way from a cluttered desk to a quantum lab in this browser physics puzzle. Try the daily board or challenge a friend to beat your time.
 
 **[Play Neat-Cable in your browser](https://neat-cable.jtech-co.workers.dev/)** · [Run locally](#running-it)
 
@@ -30,6 +30,14 @@
 Each cable connects two devices. Either end can go into either designated socket. A correct plug clicks into place. A plug in the wrong socket of the right shape flashes red and pops out. Incompatible, occupied and offline sockets reject the plug.
 
 Watch the devices as you work. The switch shows each active link, the display boots, and the microscope brings its sample into focus. In the research lab, the **POWER**, **CONTROL** and **DATA** counters suggest what to connect next. You can finish them in any order.
+
+### Daily Challenge
+
+Open **DAILY CHALLENGE**, pick **COLOR** or **MONO** and select **PLAY DAILY**. Everyone gets the same timed Cleaning puzzle each day. The board changes at **00:00 UTC (09:00 KST)**.
+
+- Your best time is saved separately for each date and palette. Daily clears are independent of the 24 stages.
+- The first clear of the day in either palette extends your **Streak**. Try again to improve your time. If you miss a day, your streak ends at the next reset.
+- Past puzzle links and attempts finished after the daily reset count as **DAILY REPLAY**. You still see your time, but your records and streak stay unchanged.
 
 ### Time Attack
 
@@ -59,11 +67,20 @@ Earn **★ PERFECT NEAT** by meeting every applicable goal in one attempt. These
 |---|---|
 | **NO MISTAKES** | Avoid wrong insertions and wrong tray choices. |
 | **MINIMAL MOVES** | Use the fewest moves. A closed swap allows one extra move to unplug the first connector. |
-| **CLEAN CHAIN** | On Cleaning stages 08, 12, 15, 20, 23 and 24, move each chain plug directly into its socket. |
+| **CLEAN CHAIN** | Move each plug in a chain directly to its socket on Cleaning stages 08, 12, 15, 20, 23 and 24 and on daily boards with chains. |
 | **PERFECT ROUTING** | Lock all four clips on the bonus board. |
 | **MONO CLEAR** | Keep MONO on from start to finish. |
 
-**LEVELS → BONUS → Cable Tray** is a separate untimed puzzle. Route the four cable tags to the DATA and POWER trays. Drag a tag or select it and then its tray. **Undo clip** releases the most recent clip. This board is separate from the 24-stage course.
+**LEVELS → BONUS → Cable Tray** is a separate untimed puzzle. Route the four cable tags to the DATA and POWER trays. Drag a tag or select it and then its tray. **Undo clip** releases the most recent clip.
+
+### Challenge links and result cards
+
+Select **Copy Challenge Link** on the results screen. Your friend can preview the puzzle and choose **ACCEPT CHALLENGE** to play the same layout, mode and palette. The game compares their finish time with your target without importing it into their records.
+
+- Share a stage, a practice board, Cable Tray or a daily puzzle. During Time Attack the link covers the stage you just cleared. Finish the run to share the whole course and your total time.
+- Switching palettes mid-puzzle leaves only the public game link. Invalid links, future dates and incompatible layout revisions show **CHALLENGE UNAVAILABLE**.
+
+The game creates a 1200×900 card on your device with **BEFORE** and **AFTER** views side by side. A completed run shows the last board and total time. Daily cards include the date and streak or a replay label. Use **Save PNG** to download the card, **Copy Result & Link** to copy the text and link, or **Share Image** to choose an app on supported devices.
 
 ### Controls
 
@@ -101,17 +118,17 @@ Vite builds the static site in `dist/`. Relative asset paths support both root a
 
 The game serves its assets from the same origin and uses system fonts. The production page's Content Security Policy permits scripts and connections from that origin. Vite's development server separately allows WebSocket connections for hot reload.
 
-### Progress and sharing
+### Saved progress
 
-Progress, stage and run records, challenge badges and preferences stay in this browser on this site. The game imports compatible older records and settings while preserving their original values. A revised layout keeps your clear and starts a separate best time for that stage and any runs containing it. **SETTINGS → Reset Progress** removes clears, records and badges while keeping preferences. The game uses no accounts, advertising cookies or analytics scripts.
+This browser stores your progress, badges, preferences and stage, run and daily records for this site. If storage fails, new progress stays in the current tab. **SETTINGS → Reset Progress** clears progress, records, streaks and badges while keeping preferences.
+
+The game preserves compatible older records and settings during migration. A revised layout keeps your clear and starts a separate best time for that stage and any runs containing it. The game uses no accounts, advertising cookies or analytics scripts.
 
 Cloudflare serves the game and handles the network requests needed to deliver it. [Cloudflare privacy information](https://www.cloudflare.com/privacypolicy/)
 
-The result card is created on the device. **Save PNG** downloads the card, **Copy Result & Link** copies the result text and public game link, and **Share Image** opens the system share sheet on supported browsers. Choosing a destination in that sheet transfers the result to that app.
-
 ### SEO / meta
 
-The README and social previews use the same 1200×630 cover at `public/og.jpg`. The bundle also includes JSON-LD (`VideoGame`), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest`. When setting the public hostname, update `index.html`, `public/sitemap.xml`, `public/robots.txt`, `src/share/share.js`, and `scripts/test-share.mjs` together.
+The README and social previews use the same 1200×630 cover at `public/og.jpg`. The bundle also includes JSON-LD (`VideoGame`), a noscript description, `404.html`, `robots.txt`, `sitemap.xml`, and `site.webmanifest`. When setting the public hostname, update `index.html`, `public/sitemap.xml`, `public/robots.txt`, `worker.js`, `src/share/share.js`, `scripts/test-share.mjs` and `scripts/test-challenge.mjs` together.
 
 ## Architecture
 
@@ -120,13 +137,13 @@ src/
 ├── config/          connectors, palette, tier settings, stage layouts and puzzle rules
 ├── engine/          fixed-timestep loop, camera (pan/zoom/minimap), pointer FSM + seat state machine,
 │   └── physics/     Verlet integration, distance/surface constraints, sleep/bake
-├── gen/             mulberry32 RNG, scene templates, deterministic level builder, mess/staging init
+├── gen/             seeded level builder, scene templates, cable layouts and daily rotation
 ├── render/          canvas layers, equipment startup, cable, socket and tray rendering
 ├── game/            session, device status, win and challenge checks, timer, run splits
-├── ui/              router, stage and run selection, connection picker, tray, HUD, result card
-├── share/           focused scene capture, Web Share, text copy and PNG download
+├── ui/              router, selectors, challenge previews, connection picker, tray, HUD, result card
+├── share/           challenge links, before/after capture, Web Share, text copy and PNG download
 ├── audio/           synthesized SFX (Web Audio, no audio files)
-└── storage/         local progress, badges, stage and run records, preferences
+└── storage/         local progress, badges, stage, run and daily records, streaks, preferences
 ```
 
 ### How it works
@@ -142,7 +159,9 @@ Run `npm test` to check gameplay and storage without a browser.
 - `scripts/validate-levels.mjs` · Checks manifest consistency, port pairing, reachability, initial state, determinism, and world bounds in both modes.
 - `scripts/test-gameplay.mjs` and `scripts/test-input.mjs` · Check seating, unplugging, wrong insertions, canceled gestures and timer boundaries.
 - `scripts/test-intro.mjs` · Solve all 24 stages in both modes and check minimum moves, device startup, chains, spare sockets and tray clips.
-- `scripts/test-storage.mjs` and `scripts/test-share.mjs` · Check all five run totals, personal bests, badges, migration, concurrent saves, sharing and downloads.
+- `scripts/test-daily.mjs` · Checks UTC rollover and verifies that all 128 daily boards are distinct, solvable and selectable on small screens.
+- `scripts/test-storage.mjs` · Checks stage, run and daily records, streaks, badges, migration, resets and concurrent saves.
+- `scripts/test-challenge.mjs`, `scripts/test-share.mjs` and `scripts/test-card.mjs` · Check link parsing, target times, sharing, downloads and before/after cards.
 - After building, `node scripts/validate-dist.mjs` checks assets and headers and compares the package version with both README release badges, the game menu and structured data.
 
 ## License

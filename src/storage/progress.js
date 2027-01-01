@@ -84,6 +84,14 @@ function parseTime(value) {
   return /^(0|[1-9]\d{0,15})$/.test(value) ? normalizeTime(Number(value)) : null;
 }
 
+const DAY_MS = 86400000;
+
+function dayNumber(day) {
+  if (typeof day !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(day)) return null;
+  const ms = Date.parse(day);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day ? ms / DAY_MS : null;
+}
+
 // Each candidate is an independent key. Two tabs can write the same bucket
 // concurrently: neither overwrites the other, and readers keep the minimum.
 function readProgress(epoch = generation()) {
@@ -91,6 +99,7 @@ function readProgress(epoch = generation()) {
   const buckets = new Map();
   for (const key of storageKeys()) {
     if (!key.startsWith(start)) continue;
+    if (key.startsWith('daily-', start.length)) continue;
     const [levelKey, mode, palette, score, extra] = key.slice(start.length).split(':');
     if (extra !== undefined || (mode !== 'cleaning' && mode !== 'plugging') || !PALETTES.includes(palette)) continue;
     const time = mode === 'cleaning' ? parseTime(score) : null;
@@ -156,10 +165,24 @@ function importLegacySettings() {
 importLegacyProgress();
 importLegacySettings();
 
+// A screen with many stage cards can take one snapshot per render. Saves
+// and standalone lookups always re-read storage to observe concurrent tabs.
+export function courseProgress() {
+  const records = readProgress();
+  const keyFor = (id, mode, mono) => bucketKey(courseKey(id, mode), mode, mono ? 'mono' : 'color');
+  return {
+    isCourseCleared: id => hasCourseClear(records, id),
+    isClearedBucket: (id, mode, mono) => records.has(keyFor(id, mode, mono)),
+    getBest(id, mode, mono) {
+      if (mode !== 'cleaning' || !getLevel(id)) return null;
+      const time = records.get(keyFor(id, mode, mono));
+      return typeof time === 'number' ? time : null;
+    },
+  };
+}
+
 export function getBest(levelId, mode, mono) {
-  if (mode !== 'cleaning' || !getLevel(levelId)) return null;
-  const record = readProgress().get(bucketKey(courseKey(levelId, mode), mode, mono ? 'mono' : 'color'));
-  return typeof record === 'number' ? record : null;
+  return courseProgress().getBest(levelId, mode, mono);
 }
 
 function hasClear(records, levelKey, mode) {
@@ -209,7 +232,7 @@ export function hasPerfect(levelId, mode) {
 
 /** Check one exact layout, mode, and palette. */
 export function isClearedBucket(levelId, mode, mono) {
-  return readProgress().has(bucketKey(courseKey(levelId, mode), mode, mono ? 'mono' : 'color'));
+  return courseProgress().isClearedBucket(levelId, mode, mono);
 }
 
 /** Untimed Plugging or a Cleaning clear after switching palettes. */
@@ -224,21 +247,29 @@ export function saveBest(levelId, mode, mono, timeMs) {
   return saveTime(courseKey(levelId, mode), mono, timeMs);
 }
 
-function saveTime(levelKey, mono, timeMs) {
-  const mode = 'cleaning';
+function bestTime(start) {
+  let best = null;
+  for (const key of storageKeys()) {
+    if (!key.startsWith(start)) continue;
+    const time = parseTime(key.slice(start.length));
+    if (time !== null && (best === null || time < best)) best = time;
+  }
+  return best;
+}
+
+function saveTime(levelKey, mono, timeMs, mode = 'cleaning') {
   const time = normalizeTime(timeMs);
   if (time === null) return false;
 
   const epoch = generation();
   const palette = mono ? 'mono' : 'color';
-  const bucket = bucketKey(levelKey, mode, palette);
-  const previous = readProgress(epoch).get(bucket);
+  const start = prefix(epoch) + bucketKey(levelKey, mode, palette) + ':';
+  const previous = bestTime(start);
   if (typeof previous === 'number' && time >= previous) return false;
 
   // Only prune entries strictly worse than a successful write. This cannot
   // delete a faster result written by another tab, even during compaction.
-  if (write(entryKey(epoch, levelKey, mode, palette, time), '1')) {
-    const start = prefix(epoch) + bucket + ':';
+  if (write(start + time, '1')) {
     for (const key of storageKeys()) {
       if (key.startsWith(start)) {
         const candidate = parseTime(key.slice(start.length));
@@ -246,7 +277,50 @@ function saveTime(levelKey, mono, timeMs) {
       }
     }
   }
-  return generation() === epoch && readProgress(epoch).get(bucket) === time;
+  return generation() === epoch && bestTime(start) === time;
+}
+
+function dailyKey(spec) {
+  if (dayNumber(spec?.dailyDate) === null || spec.id !== 'daily-' + spec.dailyDate
+    || !Number.isInteger(spec.recordRevision) || spec.recordRevision < 1 || spec.recordRevision > 999999) return null;
+  return spec.id + '@' + spec.recordRevision;
+}
+
+export function getDailyBest(spec, mono) {
+  const levelKey = dailyKey(spec);
+  if (!levelKey || typeof mono !== 'boolean') return null;
+  const bucket = bucketKey(levelKey, 'daily', mono ? 'mono' : 'color');
+  return bestTime(prefix(generation()) + bucket + ':');
+}
+
+/** Only call for a completed live daily puzzle. Archived shared puzzles are practice. */
+export function recordDaily(spec, mono, timeMs) {
+  const levelKey = dailyKey(spec);
+  const time = normalizeTime(timeMs);
+  if (!levelKey || typeof mono !== 'boolean' || time === null) return null;
+  const previous = getDailyBest(spec, mono);
+  saveTime(levelKey, mono, time, 'daily');
+  return compareTime(time, previous, getDailyBest(spec, mono));
+}
+
+// A single day counts once across layouts, palettes and retries. Today's
+// challenge remains open until midnight UTC, so yesterday can end a streak.
+export function dailyStreak(today) {
+  let day = dayNumber(today);
+  if (day === null) return 0;
+  const days = new Set();
+  const start = prefix(generation()) + 'daily-';
+  for (const key of storageKeys()) {
+    if (!key.startsWith(start)) continue;
+    const match = /^(20\d{2}-\d{2}-\d{2})@[1-9]\d{0,5}:daily:(?:mono|color):(\d{1,16})$/.exec(key.slice(start.length));
+    if (!match || parseTime(match[2]) === null) continue;
+    const completed = dayNumber(match[1]);
+    if (completed !== null) days.add(completed);
+  }
+  if (!days.has(day)) day--;
+  let count = 0;
+  while (days.has(day--)) count++;
+  return count;
 }
 
 function runKey(course) {

@@ -1,6 +1,6 @@
 import { version } from '../../../package.json';
 import { navigate } from '../router.js';
-import { isCourseCleared } from '../../storage/progress.js';
+import { courseProgress } from '../../storage/progress.js';
 import { cablePath, strokeCableStack } from '../../render/drawCable.js';
 import { CABLE_PALETTE } from '../../config/palette.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
@@ -42,7 +42,8 @@ export function mount(root) {
   buttons.className = 'menu__buttons';
   const play = btn('PLAY', 'btn btn--primary', () => {
     sfx('ui');
-    const level = COURSE_LEVELS.find(({ id }) => !isCourseCleared(id));
+    const current = courseProgress();
+    const level = COURSE_LEVELS.find(({ id }) => !current.isCourseCleared(id));
     if (level) navigate('play', { levelId: level.id, mode: 'cleaning' });
     else navigate('levelSelect');
   });
@@ -56,11 +57,13 @@ export function mount(root) {
   }
   const settings = btn('SETTINGS', 'btn', () => { sfx('ui'); navigate('settings'); });
   const runs = btn('TIME ATTACK', 'btn', () => { sfx('ui'); navigate('runs'); });
-  buttons.append(levels, runs, settings);
+  const daily = btn('DAILY CHALLENGE', 'btn menu__daily', () => { sfx('ui'); navigate('daily'); });
+  buttons.append(levels, runs, daily, settings);
 
   const prog = document.createElement('div');
   prog.className = 'menu__progress';
-  const cleared = COURSE_LEVELS.filter(({ id }) => isCourseCleared(id)).length;
+  const progress = courseProgress();
+  const cleared = COURSE_LEVELS.filter(({ id }) => progress.isCourseCleared(id)).length;
   prog.textContent = `COURSE ${cleared} / ${COURSE_LEVELS.length} CLEARED`;
 
   screen.append(logo, title, tag, buttons, prog, buildFooter());

@@ -6,6 +6,7 @@ import { resultMeta } from '../resultMeta.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
 import { formatResult, formatSeconds } from '../../game/timer.js';
 import { canvasToBlob } from '../../share/capture.js';
+import { challengeUrl, targetDelta } from '../../share/challengeLink.js';
 import { canShareImage, copyResultText, downloadBlob, getPlayUrl, shareImage } from '../../share/share.js';
 import { sfx } from '../../audio/sfx.js';
 
@@ -23,11 +24,12 @@ export function mount(root, { returnTo } = {}) {
   const r = session.get().lastResult;
   const courseIndex = COURSE_LEVELS.findIndex(({ id }) => id === r?.spec?.id);
   const routing = r?.mode === 'routing' && r.spec?.id === TRAY_CHALLENGE.id;
-  if (courseIndex < 0 && !routing) {
+  const day = r?.spec?.dailyDate;
+  if (courseIndex < 0 && !routing && !day) {
     navigate('menu');
     return () => {};
   }
-  const { spec, mode, run, runScore, precision, persistent } = r;
+  const { spec, mode, run, runScore, precision, persistent, challenge, streak } = r;
   const { score, title, scope, caption, shareText } = resultMeta(r);
 
   const screen = document.createElement('div');
@@ -67,6 +69,20 @@ export function mount(root, { returnTo } = {}) {
     screen.appendChild(done);
   }
 
+  if (day) {
+    const line = document.createElement('p');
+    line.className = 'result__run';
+    line.textContent = streak == null ? 'Replay · Daily records unchanged' : streak + ' DAY STREAK';
+    screen.append(line);
+  }
+  const delta = targetDelta(r);
+  if (delta != null) {
+    const line = document.createElement('p');
+    line.className = 'result__run';
+    const outcome = delta === 0 ? 'MATCHED' : delta < 0 ? 'BEAT BY ' + formatSeconds(-delta) : '+' + formatSeconds(delta);
+    line.textContent = 'TARGET ' + formatResult(challenge.targetMs) + ' · ' + outcome;
+    screen.append(line);
+  }
   if (runScore) showSplits(screen, run);
   else if (precision) showPrecision(screen, precision);
 
@@ -82,7 +98,7 @@ export function mount(root, { returnTo } = {}) {
 
   if (run && !runScore) {
     buttons.append(
-      btn('Continue →', 'btn btn--primary', () => { sfx('ui'); navigate('play', { run }); }),
+      btn('Continue →', 'btn btn--primary', () => { sfx('ui'); navigate('play', { run, challenge }); }),
       btn('End run', 'btn btn--ghost', () => {
         if (!window.confirm('End ' + run.course.title + '? Only completed stage records will be kept.')) return;
         sfx('ui');
@@ -92,13 +108,15 @@ export function mount(root, { returnTo } = {}) {
   } else {
     buttons.append(btn(run ? 'Retry run' : 'Retry', 'btn', () => {
       sfx('ui');
-      if (run) navigate('play', { run: startRun(run.course, run.mono) });
-      else if (routing) navigate('routing');
-      else navigate('play', { levelId: spec.id, mode, returnTo });
+      if (run) navigate('play', { run: startRun(run.course, run.mono), challenge });
+      else if (routing) navigate('routing', { challenge });
+      else navigate('play', { levelId: spec.id, mode, returnTo, challenge });
     }));
 
-    const next = !routing && COURSE_LEVELS[courseIndex + 1];
-    if (run) {
+    const next = courseIndex >= 0 && COURSE_LEVELS[courseIndex + 1];
+    if (day) {
+      buttons.append(btn('Daily Challenge', 'btn btn--primary', () => { sfx('ui'); navigate('daily'); }));
+    } else if (run) {
       buttons.append(btn('Time Attack', 'btn btn--primary', () => {
         sfx('ui');
         navigate('runs', { focusRun: run.course.id });
@@ -117,7 +135,8 @@ export function mount(root, { returnTo } = {}) {
     buttons.append(btn('Menu', 'btn btn--ghost', () => { sfx('ui'); navigate('menu'); }));
   }
 
-  const playUrl = getPlayUrl();
+  const link = challengeUrl(r);
+  const playUrl = link || getPlayUrl();
   const resultText = shareText + '\n' + playUrl;
   const exportButtons = document.createElement('div');
   exportButtons.className = 'result__buttons result__exports';
@@ -149,17 +168,26 @@ export function mount(root, { returnTo } = {}) {
       : 'Image sharing is unavailable. Save the PNG or copy the result.');
   });
   shareButton.hidden = true;
-  const copyButton = btn('Copy Result & Link', 'btn', async () => {
-    const copied = await copyResultText(resultText);
+  async function copy(text, message) {
+    const copied = await copyResultText(text);
     if (disposed) return;
     manual.hidden = copied;
-    say(copied ? 'Result and play link copied.' : 'Select and copy the result below.');
+    say(copied ? message : 'Select and copy the text below.');
     if (!copied) {
+      manual.value = text;
       manual.focus();
       manual.select();
     }
-  });
-  exportButtons.append(downloadButton, shareButton, copyButton);
+  }
+  const copyButton = btn('Copy Result & Link', 'btn', () => copy(resultText, 'Result and link copied.'));
+  exportButtons.append(copyButton);
+  if (link) {
+    const invite = btn('Copy Challenge Link', 'btn', () => copy(link, 'Challenge link copied.'));
+    invite.title = 'Invite someone to play this puzzle with the same settings';
+    exportButtons.append(invite);
+  }
+  // Keep the copy actions in place while image sharing support is detected.
+  exportButtons.append(downloadButton, shareButton);
 
   const preview = document.createElement('div');
   preview.className = 'result__preview';
@@ -179,7 +207,7 @@ export function mount(root, { returnTo } = {}) {
       if (disposed) return;
       const img = document.createElement('img');
       img.className = 'result__card';
-      img.alt = shareText;
+      img.alt = 'Before and after · ' + shareText;
       cardUrl = URL.createObjectURL(png);
       img.src = cardUrl;
       img.width = card.width;

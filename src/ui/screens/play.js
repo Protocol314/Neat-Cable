@@ -15,8 +15,9 @@ import { createConnectionPicker } from '../connectionPicker.js';
 import { createLooseHandles } from '../looseHandles.js';
 import { createConnectionFocus } from '../connectionFocus.js';
 import { buildResultCard } from '../shareCard.js';
-import { captureScene } from '../../share/capture.js';
-import { getSettings, recordStage, recordRun, saveBonus, savePerfect, markCleared, isProgressPersistent } from '../../storage/progress.js';
+import { capturePair } from '../../share/capture.js';
+import { utcDay } from '../../gen/dailyChallenge.js';
+import { getSettings, recordStage, recordRun, recordDaily, dailyStreak, saveBonus, savePerfect, markCleared, isProgressPersistent } from '../../storage/progress.js';
 import { measurePrecision, puzzleHint } from '../../game/objectives.js';
 import { MODES, SELECT_MODES } from '../../game/modes.js';
 import { sfx } from '../../audio/sfx.js';
@@ -32,17 +33,17 @@ const MM_W = 200;
 
 /**
  * @param {HTMLElement} root
- * @param {{levelId?: string, mode?: string, run?: object, returnTo?: 'menu' | 'levelSelect'}} [params]
+ * @param {{levelId?: string, mode?: string, run?: object, challenge?: object, returnTo?: 'menu' | 'levelSelect'}} [params]
  * @returns {() => void} dispose
  */
 export function mount(root, params = {}) {
-  const run = params.run;
-  const spec = run ? nextStage(run) : COURSE_LEVELS.find(({ id }) => id === params.levelId);
+  const { run, challenge } = params;
+  const spec = run ? nextStage(run) : challenge?.spec ?? COURSE_LEVELS.find(({ id }) => id === params.levelId);
   if (!spec) {
     navigate(run ? 'runs' : 'levelSelect');
     return () => {};
   }
-  const mode = !run && (params.mode === 'practice' || SELECT_MODES.includes(params.mode)) ? params.mode : 'cleaning';
+  const mode = challenge?.mode ?? (!run && (params.mode === 'practice' || SELECT_MODES.includes(params.mode)) ? params.mode : 'cleaning');
   const returnTo = params.returnTo === 'levelSelect' ? 'levelSelect' : 'menu';
   const isView = mode === 'view'; // spectator: camera only, no interaction
   const layout = mode === 'plugging' ? 'plugging' : 'cleaning';
@@ -50,11 +51,13 @@ export function mount(root, params = {}) {
   const focusWorkspace = !!lesson || (!isView && !!spec.courseGroup);
   const courseHint = !isView && layout === 'cleaning' && spec.courseHint;
   const timed = MODES[mode].timed;
-  const currentMono = () => run ? run.mono : session.get().monochrome;
+  const currentMono = () => run?.mono ?? challenge?.mono ?? session.get().monochrome;
   const startMono = currentMono();
+  const settings = getSettings();
   let mixed = false;
 
-  const stageLabel = 'COURSE ' + String(spec.index).padStart(2, '0');
+  const day = spec.dailyDate;
+  const stageLabel = day ? 'DAILY · ' + day : 'COURSE ' + String(spec.index).padStart(2, '0');
   document.title = `${stageLabel} · ${spec.title} (${MODES[mode].label}) · Neat-Cable`;
 
   const host = document.createElement('div');
@@ -97,7 +100,6 @@ export function mount(root, params = {}) {
   setTimeout(kickBuild, 80);
 
   function build() {
-    const settings = getSettings();
     game = loadLevel(spec, layout, startMono);
     game.settle();
 
@@ -137,16 +139,18 @@ export function mount(root, params = {}) {
       mode,
       stageLabel,
       run,
+      challenge,
       onMenu: () => {
         if (finished) return; // let the result screen open after settling
         if (run && !confirmRunExit('Leave')) return;
         sfx('ui');
         if (run) navigate('runs', { focusRun: run.course.id });
+        else if (day) navigate('daily');
         else navigate(returnTo, { focusLevel: spec.id });
       },
       onReset: doReset,
       onToggleMono: () => {
-        if (finished || run) return;
+        if (finished || run || challenge) return;
         const next = !session.get().monochrome;
         mixed = true;
         setMonochrome(next);
@@ -330,9 +334,9 @@ export function mount(root, params = {}) {
     if (finished) return; // let the result screen open after settling
     if (run && !confirmRunExit('Restart')) return;
     sfx('ui');
-    if (run) return navigate('play', { run: startRun(run.course, run.mono) });
+    if (run) return navigate('play', { run: startRun(run.course, run.mono), challenge });
     // deterministic levelGen → identical initial state on remount
-    navigate('play', { levelId: spec.id, mode, returnTo });
+    navigate('play', params);
   }
 
   function onWin(seatedAt) {
@@ -353,7 +357,14 @@ export function mount(root, params = {}) {
     // Storage falls back to tab memory on failure. The split snapshot holds
     // only the scores and checks, never a canvas or the previous level.
     let stageScore = null;
-    if (precision) {
+    let streak = null;
+    if (day) {
+      // A replay can still beat a shared target but cannot backfill a streak.
+      if (day === utcDay()) {
+        stageScore = recordDaily(spec, mono, timeMs);
+        streak = dailyStreak(day);
+      } else stageScore = { timeMs, label: 'DAILY REPLAY' };
+    } else if (precision) {
       if (timed && !mixed) stageScore = recordStage(spec.id, mono, timeMs);
       else {
         markCleared(spec.id, mode, mono);
@@ -366,12 +377,11 @@ export function mount(root, params = {}) {
     const runScore = updated && recordRun(updated);
     const persistent = !precision || isProgressPersistent();
 
-    const result = { spec, mode, stageLabel, mono, mixed, stageScore, runScore, run: updated, precision, persistent };
+    const result = { spec, mode, stageLabel, mono, mixed, stageScore, runScore, run: updated, precision, persistent, challenge, streak };
     const renderCard = () => {
       // An immediate skip must yield the same cable positions as the full sequence.
       while (settleFrames > 0) stepFn(1 / 60);
-      const playCanvas = captureScene(renderer, undefined, undefined, { monochrome: currentMono() });
-      return buildResultCard({ playCanvas, ...result });
+      return buildResultCard({ ...capturePair(game, currentMono(), settings.labels), ...result });
     };
     session.set({ lastResult: { ...result, renderCard } });
 

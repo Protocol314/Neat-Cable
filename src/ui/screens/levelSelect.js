@@ -2,7 +2,7 @@ import { navigate } from '../router.js';
 import { session, setMonochrome } from '../../game/store.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
 import { MODES, SELECT_MODES, TRAY_CHALLENGE } from '../../game/modes.js';
-import { getBest, hasBonus, hasPerfect, isClearedBucket, isCourseCleared } from '../../storage/progress.js';
+import { courseProgress, hasBonus, hasPerfect } from '../../storage/progress.js';
 import { formatResult } from '../../game/timer.js';
 import { sfx } from '../../audio/sfx.js';
 import { CABLE_COLORS, segControl } from '../segControl.js';
@@ -96,29 +96,30 @@ function render(inner) {
   bonus.classList.toggle('tray-entry--done', routed);
   bonus.append(badge, TRAY_CHALLENGE.title, completion);
   inner.append(bonus);
+  const progress = courseProgress();
   for (const [id, label] of Object.entries(courseGroups)) {
     const stages = COURSE_LEVELS.filter((spec) => (spec.courseGroup || 'desk') === id);
-    if (stages.length) appendSection(inner, label, stages, monochrome);
+    if (stages.length) appendSection(inner, label, stages, monochrome, progress);
   }
 }
 
-function appendSection(inner, title, levels, monochrome) {
+function appendSection(inner, title, levels, monochrome, progress) {
   const section = document.createElement('section');
   section.className = 'lvsel__section';
   const heading = document.createElement('h3');
   heading.textContent = title;
   const grid = document.createElement('div');
   grid.className = 'level-grid';
-  for (const level of levels) grid.appendChild(levelCard(level, monochrome));
+  for (const level of levels) grid.appendChild(levelCard(level, monochrome, progress));
   section.append(heading, grid);
   inner.appendChild(section);
 }
 
-function levelCard(spec, monochrome) {
+function levelCard(spec, monochrome, progress) {
   const card = document.createElement('button');
   card.className = 'level-card';
   card.dataset.level = spec.id;
-  const cleared = isCourseCleared(spec.id);
+  const cleared = progress.isCourseCleared(spec.id);
   if (cleared) card.classList.add('level-card--done');
 
   const idx = document.createElement('span');
@@ -145,14 +146,14 @@ function levelCard(spec, monochrome) {
 
   // Show the best Cleaning time or the Plugging clear for the chosen palette.
   if (MODES[ui.mode].timed) {
-    const best = getBest(spec.id, ui.mode, monochrome);
+    const best = progress.getBest(spec.id, ui.mode, monochrome);
     if (best != null) {
       const b = document.createElement('span');
       b.className = 'level-card__best';
       b.textContent = `BEST ${formatResult(best)}`;
       card.appendChild(b);
     }
-  } else if (ui.mode === 'plugging' && isClearedBucket(spec.id, ui.mode, monochrome)) {
+  } else if (ui.mode === 'plugging' && progress.isClearedBucket(spec.id, ui.mode, monochrome)) {
     const b = document.createElement('span');
     b.className = 'level-card__best';
     b.textContent = 'CLEARED';

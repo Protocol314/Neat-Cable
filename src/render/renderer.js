@@ -365,41 +365,6 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     ctx.fillText(port.label, x, y);
   }
 
-  /**
-   * Draw to an independent context, including after the play layers are removed.
-   * @param {CanvasRenderingContext2D} ctx2
-   * @param {number} W @param {number} H
-   * @param {{focused?: boolean, monochrome?: boolean}} [options]
-   */
-  function renderFullTo(ctx2, W, H, { focused = false, monochrome = getMono() } = {}) {
-    const { world } = level;
-    const view = focused ? resultView(game, W / H) : { x: 0, y: 0, w: world.w, h: world.h };
-    const k = Math.min(W / view.w, H / view.h);
-    const ox = (W - view.w * k) / 2 - view.x * k;
-    const oy = (H - view.h * k) / 2 - view.y * k;
-    ctx2.save();
-    ctx2.setTransform(1, 0, 0, 1, 0, 0);
-    ctx2.fillStyle = '#0b0d10';
-    ctx2.fillRect(0, 0, W, H);
-    ctx2.setTransform(k, 0, 0, k, ox, oy);
-    drawRoom(ctx2, view, level);
-    drawDevices(ctx2, level.devices, view, { labels: settings.labels });
-    drawDeviceEffects(ctx2, game.equipment, view, k);
-    for (const c of level.cables) {
-      if (focused && c.dormant && !inView(c.bbox, view)) continue;
-      if (view.subjectIds) {
-        const { portAId, portBId } = c;
-        const linksSubject = view.subjectIds.has(level.portsById.get(portAId).deviceId)
-          || view.subjectIds.has(level.portsById.get(portBId).deviceId);
-        ctx2.globalAlpha = linksSubject ? 1 : 0.26;
-      }
-      drawCable(ctx2, c, { portsById: level.portsById, mono: monochrome, zoom: k, showTag: false });
-    }
-    ctx2.globalAlpha = 1;
-    ctx2.setTransform(1, 0, 0, 1, 0, 0);
-    drawVignette(ctx2, W, H);
-    ctx2.restore();
-  }
 
   function dispose() {
     for (const l of Object.values(layers)) l.canvas.remove();
@@ -410,7 +375,6 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
   return {
     render,
     resize,
-    renderFullTo,
     dispose,
     markStatic() { staticDirty = true; },
     markScene() { sceneDirty = true; },
@@ -422,32 +386,4 @@ export function createRenderer({ mount, game, camera, getInput, getMono, lesson 
     },
     get activeCanvas() { return layers.active.canvas; },
   };
-}
-
-const RESULT_SUBJECTS = ['quantum', 'microscope', 'rack_frame', 'pi_cluster', 'mac_mini'];
-
-/** Fit the connected devices, with a closer equipment view for wide stages. */
-function resultView(game, aspect) {
-  const { world } = game.level;
-  const { subjects, racks } = game.equipment;
-  const bounds = boardBounds(game, { includeCurves: true });
-  let left = bounds.x, right = left + bounds.w;
-  let top = bounds.y, bottom = top + bounds.h;
-  let subjectIds;
-  if (subjects.length > 2 && right - left > (bottom - top) * aspect * 1.35) {
-    const kind = RESULT_SUBJECTS.find((name) => subjects.some((device) => device.kind === name));
-    const subject = kind ? subjects.find((device) => device.kind === kind) : subjects[0];
-    ({ x: left, y: top } = subject);
-    right = left + subject.w;
-    bottom = top + subject.h;
-    const rack = racks.find(({ device }) => device === subject);
-    subjectIds = new Set(rack ? rack.modules.map(({ device }) => device.id) : [subject.id]);
-  }
-
-  const h = Math.max(bottom - top + 96, (right - left + 96) / aspect);
-  const w = h * aspect;
-  // Bias the framing slightly toward the cable curves below the device.
-  const x = Math.max(0, Math.min(world.w - w, (left + right - w) / 2));
-  const y = Math.max(0, Math.min(world.h - h, (top + bottom - h) / 2 + 12));
-  return { x: w <= world.w ? x : (world.w - w) / 2, y: h <= world.h ? y : (world.h - h) / 2, w, h, subjectIds };
 }
