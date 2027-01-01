@@ -114,7 +114,6 @@ export function mount(root, params = {}) {
         port.occupiedBy && port.correctCableId && port.occupiedBy !== port.correctCableId
       ));
     }
-    fitInitialView();
 
     renderer = createRenderer({
       mount: host,
@@ -205,7 +204,9 @@ export function mount(root, params = {}) {
       || game.level.world.w / Math.max(1, host.clientWidth) > 2.4);
     if (needMini) buildMinimap();
     buildZoomControls();
+    fitInitialView();
     if (!isView) looseHandles = createLooseHandles(host, game, camera, input, {
+      alwaysShow: layout === 'cleaning' && focusWorkspace,
       tags: settings.tags || lesson === 'match-labels' || lesson === 'free-port',
       readableTags: !!lesson || spec.courseGroup === 'desk' || spec.courseGroup === 'maker',
     });
@@ -293,7 +294,7 @@ export function mount(root, params = {}) {
     }
     // Leave initially visible ports outside the drag edge-pan zone.
     if (workArea) {
-      if (compactView.matches) camera.fitRegion(portArea, { left: 48, right: 48 });
+      if (compactView.matches) camera.fitTouchBoard(portArea, zoomControls.offsetTop);
       else camera.fitRegion(workArea);
     }
     fitted = host.clientWidth > 2 && host.clientHeight > 2;
@@ -316,10 +317,12 @@ export function mount(root, params = {}) {
     const cw = host.clientWidth, ch = host.clientHeight;
     if (cw > 2 && (cw !== camera.vw || ch !== camera.vh)) {
       renderer.resize();
+      if (mmCanvas) resizeMinimap();
       if (!fitted || focusWorkspace) fitInitialView();
     }
     focus?.update(now);
-    const showHandles = compactView.matches && !finished && input.state.mode === 'idle' && !input.state.selected;
+    const showHandles = compactView.matches && !finished && !input.state.selected
+      && (input.state.mode === 'idle' || input.state.mode === 'press');
     const hiddenTags = looseHandles?.update(showHandles, currentMono());
     renderer.render(now, hiddenTags, focus?.targets);
     if (timed) hud.setTimer(formatMs((run?.totalMs ?? 0) + timer.elapsed(input.pendingSince)));

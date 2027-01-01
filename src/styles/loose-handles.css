@@ -29,9 +29,13 @@
   color: var(--text);
   font: 700 12px/1 var(--font-mono);
   pointer-events: auto;
-  touch-action: manipulation;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
+.loose-handle[data-misplaced] { background: #321f16; color: #ffc973; }
 .loose-handle small { color: var(--text-dim); font-size: 9px; }
 
 .loose-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

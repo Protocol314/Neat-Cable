@@ -10,10 +10,17 @@ import { sfx } from '../audio/sfx.js';
 export const SNAP_PX = 30;
 export const GRAB_PX = 24;
 const DRAG_THRESHOLD_PX = 6;
+const TOUCH_DRAG_THRESHOLD_PX = 10;
 const DIRECT_PORT_PX = 6;
 const EDGE_PAN_MARGIN = 44;
 const EDGE_PAN_SPEED = 14;
 const WRONG_POP_MS = 650;
+
+function panEdge(position, size, inset = 0) {
+  if (position < EDGE_PAN_MARGIN + inset) return -1;
+  if (position > size - EDGE_PAN_MARGIN) return 1;
+  return 0;
+}
 
 /**
  * `onFirstInteract(startedAt)` commits the first complete action. The
@@ -79,7 +86,18 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     st.snapPort = canSeat(cable, port, end) ? port : null;
   }
 
-  function onPointerDown(e) {
+  function validEnd(cable, end) {
+    return (end === 0 || end === 1) && cable && game.cablesById.get(cable.id) === cable;
+  }
+
+  // A handle may be well away from its plug. Capture on the canvas so a
+  // drag, a second finger and cancellation follow the same path as a direct grab.
+  function beginConnectorPress(e, cable, end) {
+    if (spectator || e.button !== 0 || !validEnd(cable, end)) return;
+    onPointerDown(e, { cable, end });
+  }
+
+  function onPointerDown(e, handle = null) {
     if (st.frozen || ![0, 1, 2].includes(e.button)) return;
     canvas.setPointerCapture(e.pointerId);
     readPointer(e);
@@ -89,17 +107,23 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     if (st.mode === 'pinch') return;
 
     const selectable = !spectator && !st.spaceHeld && e.button === 0;
-    press = { sx, sy, hit: selectable ? hitConnector(e) : null, selectable };
+    const touch = e.pointerType === 'touch';
+    const hit = selectable ? handle ?? hitConnector(e) : null;
+    press = { sx, sy, hit, selectable, touch };
     st.mode = 'press';
   }
 
   function activatePress() {
-    if (Math.hypot(st.pointer.sx - press.sx, st.pointer.sy - press.sy) < DRAG_THRESHOLD_PX) return;
+    const threshold = press.touch ? TOUCH_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
+    if (Math.hypot(st.pointer.sx - press.sx, st.pointer.sy - press.sy) < threshold) return;
     if (press.hit) {
       const { cable, end } = press.hit;
       const { wx, wy } = st.pointer;
       clearSelection();
-      dragStart = { original: game.grabCable(cable, end, wx, wy), time: performance.now() };
+      dragStart = {
+        original: game.grabCable(cable, end, wx, wy), time: performance.now(),
+        edgeX: panEdge(press.sx, camera.vw), edgeY: panEdge(press.sy, camera.vh, 52),
+      };
       clearWrongTimer(cable, end);
       st.grabbed = press.hit;
       st.hover = null;
@@ -166,7 +190,15 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     const wasDrag = st.mode === 'drag';
     resetGesture();
     if (wasDrag) releaseDrag();
-    else if (tap) handleTap(tap.hit);
+    else if (tap) {
+      // Small finger drift on lift must not redirect a tap to an adjacent socket.
+      if (tap.touch && st.selected) {
+        st.pointer.sx = tap.sx;
+        st.pointer.sy = tap.sy;
+        refreshWorldPointer();
+      }
+      handleTap(tap.hit);
+    }
   }
 
   function onPointerCancel(e) {
@@ -195,7 +227,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
 
   function selectConnector(cable, end) {
     if (spectator || st.frozen || st.mode !== 'idle') return false;
-    if ((end !== 0 && end !== 1) || !cable || game.cablesById.get(cable.id) !== cable) return false;
+    if (!validEnd(cable, end)) return false;
     st.selected = { cable, end };
     selectionStartedAt = performance.now();
     callbacks.onSelectionChange?.(st.selected);
@@ -377,13 +409,16 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     if (st.frozen || st.mode !== 'drag' || !st.grabbed) return;
     refreshWorldPointer();
 
-    let dx = 0, dy = 0;
-    if (st.pointer.sx < EDGE_PAN_MARGIN) dx = -EDGE_PAN_SPEED;
-    else if (st.pointer.sx > camera.vw - EDGE_PAN_MARGIN) dx = EDGE_PAN_SPEED;
-    if (st.pointer.sy < EDGE_PAN_MARGIN + 52) dy = -EDGE_PAN_SPEED;
-    else if (st.pointer.sy > camera.vh - EDGE_PAN_MARGIN) dy = EDGE_PAN_SPEED;
-    if (dx || dy) {
-      camera.panBy(dx, dy);
+    // Grabbing a plug or tag near an edge should not slide the sockets
+    // under the finger. Re-entering that edge intentionally pans as usual.
+    const dx = panEdge(st.pointer.sx, camera.vw);
+    const dy = panEdge(st.pointer.sy, camera.vh, 52);
+    if (dx !== dragStart.edgeX) dragStart.edgeX = 0;
+    if (dy !== dragStart.edgeY) dragStart.edgeY = 0;
+    const panX = dragStart.edgeX ? 0 : dx * EDGE_PAN_SPEED;
+    const panY = dragStart.edgeY ? 0 : dy * EDGE_PAN_SPEED;
+    if (panX || panY) {
+      camera.panBy(panX, panY);
       refreshWorldPointer();
     }
 
@@ -436,7 +471,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
   }
 
   return {
-    state: st, update, freeze, dispose, selectConnector, selectPort, clearSelection, detachSelection,
+    state: st, update, freeze, dispose, beginConnectorPress, selectConnector, selectPort, clearSelection, detachSelection,
     // The HUD can preview the exact timestamp that recordInteraction will commit.
     get pendingSince() {
       if (interacted) return null;

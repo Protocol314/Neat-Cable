@@ -1,6 +1,7 @@
 /** Shared campaign and daily tests use the same input and layout paths as the game. */
 import assert from 'node:assert/strict';
 import { setSoundEnabled } from '../src/audio/sfx.js';
+import { TIER_PARAMS } from '../src/config/tiers.js';
 import { boardBounds, createCamera } from '../src/engine/camera.js';
 import { attachInput, GRAB_PX } from '../src/engine/input.js';
 import { loadLevel } from '../src/game/level.js';
@@ -73,31 +74,54 @@ export function assertMobileInputs(spec, mode) {
   game.settle();
   const portArea = boardBounds(game, { portsOnly: true });
   const lesson = mode === 'cleaning' || spec.intro === 'connect' ? spec.intro : null;
-  for (const [w, h] of [[320, 568], [360, 800], [390, 844], [568, 320]]) {
-    const context = spec.id + ' ' + mode + ' ' + w;
+  const alwaysShow = mode === 'cleaning' && !!(lesson || spec.courseGroup);
+  const sizes = [[320, 568], [360, 800], [390, 844], [568, 320]];
+  if (alwaysShow) sizes.push([320, 480], [360, 640], [480, 290]);
+  for (const [w, h] of sizes) {
+    const context = spec.id + ' ' + mode + ' ' + w + '×' + h;
     const camera = createCamera();
     camera.setViewport(w, h, 1);
     camera.fitWorld(game.level.world);
-    if (lesson || spec.courseGroup) {
-      camera.fitRegion(portArea, { left: 48, right: 48 });
-    }
+    const world = game.level.world;
+    const map = h > 560 && !lesson && spec.courseGroup !== 'maker'
+      && (TIER_PARAMS[spec.tier].minimap || world.w / w > 2.4);
+    const mapWidth = Math.max(90, Math.min(200, w - 200));
+    const mapHeight = Math.max(58, Math.min(150, Math.round(mapWidth * world.h / world.w)));
+    const zoomTop = h - 58 - (map ? mapHeight + 8 : 0);
+    if (lesson || spec.courseGroup) camera.fitTouchBoard(portArea, zoomTop);
     const project = (p) => camera.worldToScreen(p.x, p.y);
+    if (alwaysShow) {
+      const center = camera.worldToScreen(portArea.x + portArea.w / 2, portArea.y + portArea.h / 2);
+      assert(Math.abs(center.y - (118 + zoomTop - 16) / 2) < 1, context + ' off-center board');
+    }
     const ends = handleEnds(game, camera, {
-      tags: true, readableTags: !!lesson || ['desk', 'maker'].includes(spec.courseGroup),
+      alwaysShow, tags: true, readableTags: !!lesson || ['desk', 'maker'].includes(spec.courseGroup),
     });
     assert.equal(ends.length, spec.cableCount * (mode === 'cleaning' ? 1 : 2), context);
-    const map = h > 360 && !lesson && spec.courseGroup !== 'maker';
-    const bottom = map ? 148 : 64;
+    const bottom = 64 + (map ? mapHeight + 22 : 0);
     const controls = [
-      { left: 0, top: 0, right: w, bottom: h < 360 ? 94 : 108 },
+      { left: 0, top: 0, right: w, bottom: alwaysShow ? 104 : h < 360 ? 94 : 108 },
       { left: 12, top: h - 54, right: 164, bottom: h - 14 },
-      { left: w - 106, top: h - bottom, right: w - 12, bottom: h - bottom + 44 },
+      { left: w - 106, top: zoomTop, right: w - 12, bottom: zoomTop + 44 },
     ];
-    if (map) controls.push({ left: 188, top: h - 80, right: w - 12, bottom: h - 12 });
-    const handles = layoutLooseHandles(ends, w, h, controls, game.level.ports.map(project));
+    if (map) controls.push({ left: w - mapWidth - 12, top: h - mapHeight - 12, right: w - 12, bottom: h - 12 });
+    const sockets = game.level.ports.map(project);
+    const handles = layoutLooseHandles(ends, w, h, controls, sockets);
+    if (alwaysShow) {
+      assert.equal(handles.size, spec.cableCount, context);
+      const remaining = ends.slice(1);
+      const after = layoutLooseHandles(remaining, w, h, controls, sockets, handles);
+      for (const end of remaining) assert.deepEqual(after.get(end.id), handles.get(end.id), context);
+    }
     for (const end of ends) {
       const key = context + ' ' + end.id;
-      if (!handles.has(end.id)) {
+      const marker = handles.get(end.id);
+      if (marker) {
+        const half = looseHandleWidth(h) / 2;
+        assert(controls.every((box) => marker.x + half <= box.left || marker.x - half >= box.right
+          || marker.y + 22 <= box.top || marker.y - 22 >= box.bottom), key);
+        if (alwaysShow) assert(Math.hypot(marker.x - end.x, marker.y - end.y) <= 180, key + ' distant tag');
+      } else {
         assert(!end.needsHandle, key);
         for (const dx of [-6, 0, 6]) {
           const p = camera.screenToWorld(end.x + dx, end.y);
@@ -114,6 +138,12 @@ export function assertMobileInputs(spec, mode) {
         }
       }
       const targets = game.remainingTargets(end.cable).map(project);
+      if (alwaysShow) {
+        for (const port of targets) {
+          assert(controls.every((box) => port.x < box.left || port.x > box.right
+            || port.y < box.top || port.y > box.bottom), key + ' covered port');
+        }
+      }
       const buttons = placeTargets(targets, w, h, bottom);
       for (const [index, p] of buttons.entries()) {
         assert(p.x >= 32 && p.x <= w - 32 && p.y >= 124 && p.y <= h - bottom - 22, key);

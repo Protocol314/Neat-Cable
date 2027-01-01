@@ -3,7 +3,7 @@ import { handleEnds, layoutLooseHandles, looseHandleWidth, LOOSE_HANDLE_HEIGHT }
 import '../styles/loose-handles.css';
 
 /** Give crowded, tiny or misplaced plugs their own touch targets without moving the wires. */
-export function createLooseHandles(host, game, camera, input, { tags, readableTags }) {
+export function createLooseHandles(host, game, camera, input, options) {
   const layer = document.createElement('div');
   layer.className = 'loose-handles';
   layer.style.setProperty('--loose-handle-height', `${LOOSE_HANDLE_HEIGHT}px`);
@@ -15,6 +15,7 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
   let dirty = true;
   let revision = -1;
   let lastMono;
+  let hintBottom = 0;
 
   function addMarker({ cable, end, number }) {
     const line = document.createElement('span');
@@ -23,25 +24,53 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'loose-handle';
-    button.addEventListener('click', () => input.selectConnector(cable, end));
+    button.addEventListener('pointerdown', (event) => input.beginConnectorPress(event, cable, end));
+    button.addEventListener('click', (event) => {
+      // Keyboard and assistive technology activation has no pointerdown.
+      if (event.detail === 0) input.selectConnector(cable, end);
+    });
     layer.append(line, button);
     return { cable, end, number, line, button };
   }
 
   function arrange(mono) {
     layer.style.setProperty('--loose-handle-width', `${looseHandleWidth(camera.vh)}px`);
-    const ends = handleEnds(game, camera, { tags, readableTags });
+    const ends = handleEnds(game, camera, options);
+    const previous = new Map();
+    if (revision === camera.rev) {
+      for (const { id, x, y } of ends) {
+        const marker = markers.get(id);
+        if (marker && Math.hypot(x - marker.x, y - marker.y) < 12) previous.set(id, marker.point);
+      }
+    }
     const origin = host.getBoundingClientRect();
-    const blocked = controls.map((element) => element.getBoundingClientRect())
-      .filter((rect) => rect.width && rect.height)
-      .map((rect) => ({
-        left: rect.left - origin.left,
-        right: rect.right - origin.left,
-        top: rect.top - origin.top,
-        bottom: rect.bottom - origin.top,
-      }));
+    const blocked = [];
+    for (const element of controls) {
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      const bottom = rect.bottom - origin.top;
+      // Don't collapse the grid when a brief ONLINE message replaces the hint.
+      if (options.alwaysShow && element.classList.contains('hint-bar')) {
+        if (revision !== camera.rev) hintBottom = 0;
+        hintBottom = Math.max(hintBottom, 104, Math.ceil(bottom));
+        blocked.push({ left: 0, top: 0, right: camera.vw, bottom: hintBottom });
+      } else {
+        blocked.push({
+          left: rect.left - origin.left, right: rect.right - origin.left,
+          top: rect.top - origin.top, bottom,
+        });
+      }
+    }
     const sockets = game.level.ports.map((port) => camera.worldToScreen(port.x, port.y));
-    const layout = layoutLooseHandles(ends, camera.vw, camera.vh, blocked, sockets);
+    // The first lessons also print the socket IDs above or below the jacks.
+    if (game.level.spec.intro) {
+      for (const cable of game.level.cables) {
+        const port = game.portsById.get(cable.portBId);
+        const { x, y } = camera.worldToScreen(port.x, port.y);
+        sockets.push({ x, y: y - 20 }, { x, y: y + 20 });
+      }
+    }
+    const layout = layoutLooseHandles(ends, camera.vw, camera.vh, blocked, sockets, previous);
     for (const [id, marker] of markers) {
       if (layout.has(id)) continue;
       marker.button.remove();
@@ -54,11 +83,15 @@ export function createLooseHandles(host, game, camera, input, { tags, readableTa
       const point = layout.get(item.id);
       if (!point) continue;
       const marker = markers.get(item.id) ?? addMarker(item);
+      marker.x = item.x;
+      marker.y = item.y;
+      marker.point = point;
       markers.set(item.id, marker);
       const { cable, end, number, button, line } = marker;
       const color = mono ? '#9ea7b3' : cable.color;
       const { targets, seated } = item;
       const label = targets.length === 1 ? targets[0] : `C${number}·${end + 1}`;
+      button.toggleAttribute('data-misplaced', !!seated);
       button.textContent = seated ? '! ' + seated.label : label;
       if (targets.length > 1) {
         const destinations = document.createElement('small');

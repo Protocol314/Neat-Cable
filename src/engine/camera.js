@@ -33,6 +33,7 @@ export function boardBounds(game, { portsOnly = false, includeCurves = false } =
 }
 
 export function createCamera() {
+  let touchCenter = null;
   const cam = {
     x: 0, y: 0,            // world-space center of the view
     zoom: 1,
@@ -60,6 +61,7 @@ export function createCamera() {
      * @param {number} [pad]
      */
     fitWorld(world, pad = 70) {
+      touchCenter = null;
       cam.world = world;
       const fit = Math.min(cam.vw / (world.w + pad * 2), cam.vh / (world.h + pad * 2));
       cam.zoom = fit;
@@ -74,17 +76,26 @@ export function createCamera() {
      * Frame an interaction area inside the free space between the HUD and
      * play controls. fitWorld sets the zoom-out limit for the whole scene.
      * @param {{x:number, y:number, w:number, h:number}} region
-     * @param {{left?:number, right?:number, top?:number, bottom?:number, maxZoom?:number}} [insets]
+     * @param {{left?:number, right?:number, top?:number, bottom?:number, maxZoom?:number, touch?:boolean}} [insets]
      */
-    fitRegion(region, { left = 56, right = 56, top = 104, bottom = 72, maxZoom = 1.75 } = {}) {
+    fitRegion(region, { left = 56, right = 56, top = 104, bottom = 72, maxZoom = 1.75, touch = false } = {}) {
       const availableW = Math.max(1, cam.vw - left - right);
       const availableH = Math.max(1, cam.vh - top - bottom);
       const fit = Math.min(availableW / Math.max(1, region.w), availableH / Math.max(1, region.h));
       cam.zoom = Math.max(cam.minZoom, Math.min(fit, maxZoom, cam.maxZoom));
       cam.x = region.x + region.w / 2 + (right - left) / (2 * cam.zoom);
       cam.y = region.y + region.h / 2 + (bottom - top) / (2 * cam.zoom);
+      // On tall phones the world can be shorter than the viewport. Keep
+      // the playable area centered between controls, including on resize.
+      touchCenter = touch ? { x: cam.x, y: cam.y } : null;
       cam.clamp();
       cam.rev++;
+    },
+
+    /** Leave room for the selection bar at the top and zoom controls below. */
+    fitTouchBoard(region, controlsTop) {
+      const bottom = Math.max(72, cam.vh - controlsTop + 16);
+      cam.fitRegion(region, { left: 48, right: 48, top: 118, bottom, touch: true });
     },
 
     /**
@@ -175,8 +186,9 @@ export function createCamera() {
       const w = cam.world;
       const slack = 160 / cam.zoom;
       const halfW = cam.vw / 2 / cam.zoom, halfH = cam.vh / 2 / cam.zoom;
-      const minX = Math.min(halfW - slack, w.w / 2), maxX = Math.max(w.w - halfW + slack, w.w / 2);
-      const minY = Math.min(halfH - slack, w.h / 2), maxY = Math.max(w.h - halfH + slack, w.h / 2);
+      const centerX = touchCenter?.x ?? w.w / 2, centerY = touchCenter?.y ?? w.h / 2;
+      const minX = Math.min(halfW - slack, centerX), maxX = Math.max(w.w - halfW + slack, centerX);
+      const minY = Math.min(halfH - slack, centerY), maxY = Math.max(w.h - halfH + slack, centerY);
       cam.x = Math.min(maxX, Math.max(minX, cam.x));
       cam.y = Math.min(maxY, Math.max(minY, cam.y));
     },

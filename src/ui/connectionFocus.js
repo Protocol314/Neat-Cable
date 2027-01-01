@@ -29,12 +29,32 @@ export function placeTargets(points, width, height, bottomInset) {
   return placed;
 }
 
+/** Trace a single blocked destination back to the plug that can move now. */
+export function firstBlocker(game, cable, end) {
+  const seen = new Set();
+  let current = cable;
+  let blocker = null;
+  while (!seen.has(current)) {
+    seen.add(current);
+    const targets = game.remainingTargets(current);
+    if (targets.length !== 1 || targets[0].closed) return null;
+    const [port] = targets;
+    if (!port.occupiedBy) return blocker && { port: blocker, unplug: false };
+    current = game.cablesById.get(port.occupiedBy);
+    if (!current || current.ends[port.occupiedEnd]?.wrongAt) return null;
+    if (current === cable && port.occupiedEnd === end) return { port, unplug: true };
+    blocker = port;
+  }
+  return null;
+}
+
 /** Selection controls live outside the canvas and never change the cable physics. */
 export function createConnectionFocus(host, game, camera, input, compactView) {
   const picker = host.querySelector('.connection-picker');
   const bar = document.createElement('div');
   bar.className = 'selection-bar';
   const description = document.createElement('span');
+  description.setAttribute('aria-live', 'polite');
   function action(label, onClick) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -109,16 +129,17 @@ export function createConnectionFocus(host, game, camera, input, compactView) {
 
   let bottomInset = 0;
   function update(now) {
-    if (notice && now >= notice.until) {
+    const { selected, grabbed } = input.state;
+    if (notice && (now >= notice.until || selected !== notice.selected || grabbed)) {
       note.hidden = true;
       notice = null;
-    } else if (notice && (revision !== camera.rev || note.hidden)) {
+      dirty = true;
+    } else if (notice && !selected && (revision !== camera.rev || note.hidden)) {
       const { x, y } = camera.worldToScreen(notice.port.x, notice.port.y);
       note.style.left = clamp(x, 96, camera.vw - 96) + 'px';
       note.style.top = clamp(y + (y > camera.vh - 110 ? -42 : 42), 126, camera.vh - 72) + 'px';
       note.hidden = false;
     }
-    const { selected, grabbed } = input.state;
     const active = grabbed || selected;
     if (!dirty && current === active && revision === camera.rev && pickerOpen === picker.open) return;
     if (dirty || current !== active) {
@@ -141,9 +162,16 @@ export function createConnectionFocus(host, game, camera, input, compactView) {
     targets = correct ? [] : game.remainingTargets(cable);
     if (bar.hidden) return;
     const number = game.level.cables.indexOf(cable) + 1;
-    description.textContent = correct
-      ? game.portsById.get(cable.ends[end].seatedPortId).label + ' connected'
-      : 'C' + number + ' · ' + CONNECTORS[cable.type].label + ' · End ' + (end + 1);
+    const blocker = !correct && targets.length === 1 && targets[0].occupiedBy
+      ? firstBlocker(game, cable, end) : null;
+    unplug.classList.toggle('btn--primary', !!blocker?.unplug);
+    // A rejected tap keeps the selection. Report it here so the player can
+    // still see and use the destination buttons (including both spare ports).
+    description.classList.toggle('selection-error', !!notice);
+    if (notice) description.textContent = note.textContent;
+    else if (blocker) description.textContent = (blocker.unplug ? 'Unplug ! ' : 'Move ! ') + blocker.port.label + ' first';
+    else if (correct) description.textContent = game.portsById.get(cable.ends[end].seatedPortId).label + ' connected';
+    else description.textContent = 'C' + number + ' · ' + CONNECTORS[cable.type].label + ' · End ' + (end + 1);
     other.hidden = !correct || isEndCorrect(cable, 1 - end, game.portsById);
     unplug.hidden = correct || !cable.ends[end].seatedPortId;
     arrange();
@@ -161,7 +189,8 @@ export function createConnectionFocus(host, game, camera, input, compactView) {
         : port.occupiedBy ? '● Occupied' : port.partnerId && port.type === cable.type
           ? 'Spare in use' : '≠ Does not fit';
       note.textContent = port.label + '  ' + why;
-      notice = { port, until: performance.now() + 1250 };
+      notice = { port, selected: input.state.selected, until: performance.now() + 1250 };
+      dirty = true;
     },
   };
 }

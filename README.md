@@ -102,8 +102,9 @@ The game creates a 1200×900 card on your device with **BEFORE** and **AFTER** v
 
 | Input | Action |
 |---|---|
-| Drag either connector and release near a compatible port | Move and snap the plug into place |
-| Tap an end or a loose tag, then a port | Connect without dragging. On small screens, tap a port label or follow its arrow to an offscreen socket. |
+| Drag a plug or its mobile tag to a compatible port | Release to snap the plug into place. |
+| Tap a plug or tag, then a port | Tap the socket or its label. An arrow points to offscreen ports. |
+| **Move !** or **Unplug !** | The number after **!** identifies the misplaced plug to move or unplug first. |
 | **Other end**, **Unplug**, **Cancel** | Change the selected end, detach it or clear the selection |
 | **Choose connections** | Select a cable and socket by keyboard or pointer |
 | Drag empty space, hold Space and drag, or right-drag | Pan the board |

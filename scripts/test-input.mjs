@@ -7,12 +7,12 @@ import { getPatchBoard } from '../src/config/workshops.js';
 import { createPatchBoard } from '../src/game/patchBoard.js';
 import { patchLayout } from '../src/engine/patchLeads.js';
 import { patchControls } from '../src/ui/patchControls.js';
-import { getLevel } from '../src/config/levels.js';
+import { COURSE_LEVELS, getLevel } from '../src/config/levels.js';
 import { createCamera } from '../src/engine/camera.js';
 import { attachInput } from '../src/engine/input.js';
 import { loadLevel } from '../src/game/level.js';
 import { createTimer, formatMs } from '../src/game/timer.js';
-import { placeTargets } from '../src/ui/connectionFocus.js';
+import { firstBlocker, placeTargets } from '../src/ui/connectionFocus.js';
 import { layoutLooseHandles, LOOSE_HANDLE_HEIGHT, LOOSE_HANDLE_WIDTH } from '../src/ui/looseHandleLayout.js';
 
 globalThis.Path2D = class {
@@ -65,7 +65,7 @@ function firstBoot(t) {
     pointer('pointerup', pos, 'touch');
   }
   return {
-    game, cable, from, goal, loose: { ...game.endPos(cable, 1) }, pointer, tap, input, starts, outcomes,
+    game, cable, from, goal, camera, loose: { ...game.endPos(cable, 1) }, pointer, tap, input, starts, outcomes,
   };
 }
 
@@ -225,6 +225,116 @@ test('dense touch handles occupy independent cells on small mobile boards', () =
         || Math.abs(y - other.y) >= LOOSE_HANDLE_HEIGHT));
     }
   }
+});
+
+test('new or removed ends cannot steal a stationary handle or hide a control', () => {
+  const ends = Array.from({ length: 8 }, (_, i) => ({ id: String(i), x: 160 + i, y: 250, needsHandle: true }));
+  const original = layoutLooseHandles(ends, 320, 480);
+  const changed = [{ ...ends[0], id: 'new', ...original.get('4') }, ...ends.slice(1)];
+  const next = layoutLooseHandles(changed, 320, 480, [], [], original);
+  for (const { id } of ends.slice(1)) assert.deepEqual(next.get(id), original.get(id));
+  const { x, y } = next.get('4');
+  const blocked = [{ left: x - 25, top: y - 22, right: x + 25, bottom: y + 22 }];
+  const resized = layoutLooseHandles(changed, 320, 480, blocked, [], next);
+  assert.equal(resized.size, ends.length);
+  for (const p of resized.values()) assert(Math.abs(p.x - x) >= 51 || Math.abs(p.y - y) >= 44);
+});
+
+test('a mobile handle can start a drag away from its plug, even over the other end', (t) => {
+  const { game, input, camera, from, cable, goal, pointer, starts } = firstBoot(t);
+  const { x, y } = camera.worldToScreen(from.x, from.y);
+  const down = { clientX: x, clientY: y, button: 0, pointerType: 'touch', pointerId: 1 };
+  input.beginConnectorPress(down, { ...cable }, 1);
+  input.beginConnectorPress(down, cable, 2);
+  assert.equal(input.state.mode, 'idle');
+  input.beginConnectorPress(down, cable, 1);
+  pointer('pointermove', goal, 'touch');
+  assert.equal(input.state.snapPort, goal);
+  assert.equal(cable.ends[0].seatedPortId, from.id);
+  pointer('pointerup', goal, 'touch');
+  assert(game.won);
+  assert.deepEqual(game.stats, { moves: 1, mistakes: 0 });
+  assert.equal(starts.length, 1);
+});
+
+test('dragging in from a handle near the edge leaves sockets still until deliberate re-entry', (t) => {
+  const { input, camera, cable, pointer } = firstBoot(t);
+  camera.setViewport(320, 480, 1);
+  camera.fitWorld(camera.world);
+  const initial = camera.rev;
+  input.beginConnectorPress({ clientX: 293, clientY: 360, button: 0, pointerType: 'touch', pointerId: 1 }, cable, 1);
+  const slide = (x) => {
+    pointer('pointermove', camera.screenToWorld(x, 338), 'touch');
+    input.update();
+  };
+  slide(282);
+  slide(252);
+  assert.equal(camera.rev, initial);
+  slide(302);
+  assert(camera.rev > initial);
+  pointer('pointercancel', camera.screenToWorld(302, 338), 'touch');
+});
+
+test('a second finger or capture loss cancels a handle drag without committing it', (t) => {
+  const { game, input, from, cable, goal, pointer, starts } = firstBoot(t);
+  for (const cancel of ['lostpointercapture', 'pointercancel', 'pinch']) {
+    const down = { clientX: 35, clientY: 120, button: 0, pointerType: 'touch', pointerId: 1 };
+    input.beginConnectorPress(down, cable, 0);
+    pointer('pointermove', goal, 'touch');
+    assert.equal(from.occupiedBy, null);
+    if (cancel === 'pinch') {
+      pointer('pointerdown', from, 'touch', 2);
+      pointer('pointerup', from, 'touch', 2);
+      pointer('pointerup', goal, 'touch');
+    } else {
+      pointer(cancel, goal, 'touch');
+    }
+    assert.equal(input.state.mode, 'idle');
+    assert.equal(from.occupiedBy, cable.id);
+    assert.equal(input.pendingSince, null);
+    assert.equal(starts.length, 0);
+    assert.equal(game.stats.moves, 0);
+  }
+});
+
+test('finger drift keeps the tapped handle and the initially targeted socket', (t) => {
+  const { game, input, cable, camera, goal, pointer, loose, starts } = firstBoot(t);
+  const { x, y } = camera.worldToScreen(loose.x, loose.y);
+  input.beginConnectorPress({ clientX: x + 8, clientY: y, pointerId: 1, pointerType: 'touch', button: 0 }, cable, 1);
+  pointer('pointerup', loose, 'touch');
+  assert.equal(input.state.selected?.end, 1);
+  assert.equal(starts.length, 0);
+  // Compress two actual adjacent sockets to within the width of a fingertip.
+  const adjacent = game.level.ports.filter((p) => p !== goal && p.type === goal.type)
+    .sort((a, b) => Math.hypot(a.x - goal.x, a.y - goal.y) - Math.hypot(b.x - goal.x, b.y - goal.y))[0];
+  camera.zoom = 8 / Math.hypot(adjacent.x - goal.x, adjacent.y - goal.y);
+  pointer('pointerdown', goal, 'touch');
+  pointer('pointermove', adjacent, 'touch');
+  pointer('pointerup', adjacent, 'touch');
+  assert(game.won);
+  assert.deepEqual(game.stats, { moves: 1, mistakes: 0 });
+});
+
+test('blocked sockets distinguish a movable chain from a closed swap and spare ports', () => {
+  const board = (stage) => loadLevel(COURSE_LEVELS[stage - 1], 'cleaning', true);
+  const chain = board(8);
+  const last = chain.level.cables[4];
+  const first = firstBlocker(chain, last, 1);
+  assert.equal(first.port.label, 'D04');
+  assert.equal(first.unplug, false);
+  const lead = chain.cablesById.get(first.port.occupiedBy);
+  assert.equal(firstBlocker(chain, lead, 1), null);
+  chain.seat(lead, 1, chain.portsById.get(lead.portBId));
+  assert.equal(firstBlocker(chain, last, 1).port.label, 'D05');
+  for (const stage of [10, 18, 24]) {
+    const swap = board(stage);
+    const cable = swap.level.cables.find((c) => !c.chain && c.ends[1].seatedPortId);
+    const result = firstBlocker(swap, cable, 1);
+    assert.equal(result.port.id, cable.ends[1].seatedPortId);
+    assert.equal(result.unplug, true);
+  }
+  const outage = board(17);
+  assert.equal(firstBlocker(outage, outage.level.cables.find((c) => c.alternatePortId), 1), null);
 });
 
 test('uses the fresh pointer-up position without a physics frame', (t) => {
