@@ -104,9 +104,10 @@ The game creates a 1200×900 card on your device with **BEFORE** and **AFTER** v
 |---|---|
 | Drag a plug or its mobile tag to a compatible port | Release to snap the plug into place. |
 | Tap a plug or tag, then a port | Tap the socket or its label. An arrow points to offscreen ports. |
+| **Plugging** on mobile | Tap **1** or **2** under a cable number, then choose either matching port. The other end stays in place. Use **‹** and **›** to browse cables. Completing a page opens the next unfinished one. |
 | **Move !** or **Unplug !** | The number after **!** identifies the misplaced plug to move or unplug first. |
 | **Other end**, **Unplug**, **Cancel** | Change the selected end, detach it or clear the selection |
-| **Choose connections** | Select a cable and socket by keyboard or pointer |
+| **Choose connections** (**List** on short screens in Plugging) | Select a cable and socket by keyboard or pointer |
 | Drag empty space, hold Space and drag, or right-drag | Pan the board |
 | Wheel, pinch or mobile `+` / `−` | Zoom |
 | `R` | Reset the stage or restart the entire Time Attack run |

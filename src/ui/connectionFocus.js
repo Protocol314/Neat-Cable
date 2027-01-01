@@ -172,7 +172,8 @@ export function createConnectionFocus(host, game, camera, input, compactView) {
     else if (blocker) description.textContent = (blocker.unplug ? 'Unplug ! ' : 'Move ! ') + blocker.port.label + ' first';
     else if (correct) description.textContent = game.portsById.get(cable.ends[end].seatedPortId).label + ' connected';
     else description.textContent = 'C' + number + ' · ' + CONNECTORS[cable.type].label + ' · End ' + (end + 1);
-    other.hidden = !correct || isEndCorrect(cable, 1 - end, game.portsById);
+    const loosePair = game.level.mode === 'plugging' && !cable.ends[end].seatedPortId;
+    other.hidden = !(correct || loosePair) || isEndCorrect(cable, 1 - end, game.portsById);
     unplug.hidden = correct || !cable.ends[end].seatedPortId;
     arrange();
   }

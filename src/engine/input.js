@@ -1,4 +1,3 @@
-import { CONNECTORS } from '../config/connectors.js';
 import { canSeat } from './port.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -73,10 +72,9 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     const nearest = game.nearestPortAny(wx, wy, r);
     if (!nearest || canSeat(cable, nearest, end)) return nearest;
 
-    // A directly aimed socket must reject the wrong plug even near another
-    // compatible socket. Outside its opening, keep the forgiving snap radius.
-    const directRadius = Math.min(DIRECT_PORT_PX / camera.zoom, CONNECTORS[nearest.type].port.w / 2);
-    if (Math.hypot(wx - nearest.x, wy - nearest.y) <= directRadius) return nearest;
+    // The nearest jack owns a direct hit even at low zoom. Shrinking that
+    // zone with the artwork redirected taps on occupied jacks to their neighbors.
+    if (Math.hypot(wx - nearest.x, wy - nearest.y) * camera.zoom <= DIRECT_PORT_PX) return nearest;
     return game.findSnapPort(cable, wx, wy, r, end) || nearest;
   }
 

@@ -90,9 +90,11 @@ export function createHUD(host, { spec, mode, stageLabel, run, challenge, onMenu
     : 'Drag to pan · Scroll to zoom';
   const touchHint = document.createElement('span');
   touchHint.className = 'hint-bar__touch';
-  touchHint.textContent = MODES[mode].playable
-    ? 'Drag to a port, or tap the end then the port · Pinch to zoom'
-    : 'Drag to pan · Pinch to zoom';
+  touchHint.textContent = mode === 'plugging'
+    ? 'Drag an end, or tap 1 or 2 then a port'
+    : MODES[mode].playable
+      ? 'Drag to a port, or tap the end then the port · Pinch to zoom'
+      : 'Drag to pan · Pinch to zoom';
   hint.append(desktopHint, touchHint);
   const lessonHint = document.createElement('span');
   lessonHint.className = 'hint-bar__lesson';

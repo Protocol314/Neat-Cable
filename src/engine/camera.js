@@ -93,9 +93,23 @@ export function createCamera() {
     },
 
     /** Leave room for the selection bar at the top and zoom controls below. */
-    fitTouchBoard(region, controlsTop) {
+    fitTouchBoard(region, controlsTop, sockets = null) {
+      const top = 118;
       const bottom = Math.max(72, cam.vh - controlsTop + 16);
-      cam.fitRegion(region, { left: 48, right: 48, top: 118, bottom, touch: true });
+      let side = 48;
+      if (sockets) {
+        // Coils and housings can extend into the pan margin. Keep all usable
+        // sockets 48px from either edge, even on an asymmetric board.
+        const center = region.x + region.w / 2;
+        let radius = 0;
+        for (const port of sockets) {
+          if (port.correctCableId) radius = Math.max(radius, Math.abs(port.x - center));
+        }
+        const socketZoom = (cam.vw / 2 - side) / Math.max(1, radius);
+        side = Math.max(10, (cam.vw - region.w * socketZoom) / 2);
+        cam.minZoom = Math.min(cam.minZoom, Math.max(1, cam.vh - top - bottom) / Math.max(1, region.h));
+      }
+      cam.fitRegion(region, { left: side, right: side, top, bottom, touch: true });
     },
 
     /**

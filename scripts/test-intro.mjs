@@ -11,6 +11,7 @@ import { levelGen } from '../src/gen/levelGen.js';
 import { BOOT_MS, drawDeviceEffects } from '../src/render/deviceEffects.js';
 import { labSteps, measurePrecision, puzzleHint } from '../src/game/objectives.js';
 import { TRAY_CHALLENGE } from '../src/game/modes.js';
+import { pendingPage, plugTrayLayout } from '../src/ui/plugTrayLayout.js';
 import { createRoutingClips, TRAYS, trayAt } from '../src/engine/routingClips.js';
 
 function startStage(t, levelId, mode) {
@@ -201,6 +202,43 @@ test('Plugging counts each correct plug once without relaxing the win condition'
   input.selectConnector(cable, 1);
   input.detachSelection();
   assert.equal(game.winStatus().plugs, 19);
+});
+
+test('Plugging starts with separately grabbable plugs and no temporary pins', () => {
+  for (const spec of COURSE_LEVELS) {
+    const game = loadLevel(spec, 'plugging', false);
+    game.settle();
+    const camera = createCamera();
+    camera.setViewport(1280, 720, 1);
+    camera.fitWorld(game.level.world);
+    camera.fitRegion(boardBounds(game, { includeCurves: true }));
+    for (const cable of game.level.cables) {
+      assert(!cable.particles.some(p => p.pinned), spec.id);
+      const left = game.endPos(cable, 0);
+      const right = game.endPos(cable, 1);
+      assert(left.x < right.x, spec.id);
+      for (const [end, point] of [left, right].entries()) {
+        for (const dx of [-8, 0, 8]) {
+          const hit = game.hitConnector(point.x + dx / camera.zoom, point.y, GRAB_PX / camera.zoom);
+          assert.equal(hit?.cable.id, cable.id, spec.id);
+          assert.equal(hit.end, end, spec.id);
+        }
+      }
+    }
+  }
+});
+
+test('Plugging keeps a half-connected pair available and wraps past finished pages', () => {
+  const layout = plugTrayLayout(320, 480, 20);
+  const solved = Array(20).fill(false);
+  assert(layout.pages >= 3);
+  solved.fill(true, 1, 2 * layout.size);
+  assert.equal(pendingPage(layout, 0, solved), 0);
+  solved[0] = true;
+  assert.equal(pendingPage(layout, 0, solved), 2);
+  solved.fill(true);
+  solved[1] = false;
+  assert.equal(pendingPage(layout, layout.pages - 1, solved), 0);
 });
 
 test('all course boards keep separate mobile inputs and destination buttons in both modes', () => {

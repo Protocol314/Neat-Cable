@@ -154,14 +154,23 @@ export function loadLevel(spec, mode, monochrome) {
   function settle(steps = SETTLE_STEPS) {
     const dt = 1 / 60;
     const now = performance.now();
+    // Hold the two floor positions only while arranging a fresh Plugging board.
+    // Release both before any hit test, move, or saved result can observe them.
+    const staging = mode === 'plugging' && gl.stats.moves === 0 && !gl.dragTarget;
     for (let s = 0; s < steps; s++) {
       for (const c of level.cables) {
-        pinEnds(c, now);
+        if (staging) {
+          c.particles[0].pinned = true;
+          c.particles.at(-1).pinned = true;
+        } else pinEnds(c, now);
         for (const p of c.particles) integrate(p, dt);
         solveConstraints(c, level.surfaces, level.world);
       }
     }
-    for (const c of level.cables) forceDormant(c, bake);
+    for (const c of level.cables) {
+      if (staging) pinEnds(c, now);
+      forceDormant(c, bake);
+    }
   }
 
   // ---- interaction API (consumed by engine/input.js) --------------------------

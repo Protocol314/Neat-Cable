@@ -98,10 +98,16 @@ export function stageUnplugged(cables, scene, portsById, rnd, tier) {
   const order = shuffle(cables.slice(), rnd);
   const st = scene.staging;
   const n = order.length;
+  // On the first desks two widely separated coils used to force the camera
+  // to fit the whole floor. Keep the spread near the sockets until it fills up.
+  const xs = cables.flatMap(c => [portsById.get(c.portAId).x, portsById.get(c.portBId).x]);
+  const span = Math.min(st.w, Math.max(Math.max(...xs) - Math.min(...xs), (n - 1) * 120));
+  const center = st.x + st.w / 2;
+  const pitch = n === 1 ? st.w : span / (n - 1);
   for (let i = 0; i < n; i++) {
     const cable = order[i];
-    const cx = st.x + (n === 1 ? 0.5 : i / (n - 1)) * st.w + (rnd() - 0.5) * 40;
-    layCoiled(cable, cx, st.y - 6, rnd);
+    const cx = center + (i - (n - 1) / 2) * pitch + (rnd() - 0.5) * Math.min(40, pitch * 0.08);
+    layCoiled(cable, cx, st.y, rnd, pitch);
     cable.state = 'unseated';
   }
 }
@@ -134,7 +140,7 @@ function layDangling(cable, src, scene, rnd, offset) {
 }
 
 /** Fresh cable folded into a flat coil lying on the floor (Plugging). */
-function layCoiled(cable, cx, cy, rnd) {
+function layCoiled(cable, cx, cy, rnd, pitch) {
   const rest = cable.restLength;
   const folds = Math.min(5, Math.max(2, Math.ceil(rest / 240)));
   const width = (rest / folds) * 0.92;
@@ -146,5 +152,9 @@ function layCoiled(cable, cx, cy, rnd) {
       y: cy - f * 3 - rnd() * 3,
     });
   }
+  // Even folds otherwise put both plugs on the same side of the coil.
+  const half = Math.min(96, rest / 4, pitch / 4);
+  pts[0] = { x: cx - half, y: cy };
+  pts[folds] = { x: cx + half, y: cy };
   layParticlesPolyline(cable, pts);
 }

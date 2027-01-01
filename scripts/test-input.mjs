@@ -8,11 +8,12 @@ import { createPatchBoard } from '../src/game/patchBoard.js';
 import { patchLayout } from '../src/engine/patchLeads.js';
 import { patchControls } from '../src/ui/patchControls.js';
 import { COURSE_LEVELS, getLevel } from '../src/config/levels.js';
-import { createCamera } from '../src/engine/camera.js';
+import { boardBounds, createCamera } from '../src/engine/camera.js';
 import { attachInput } from '../src/engine/input.js';
 import { loadLevel } from '../src/game/level.js';
 import { createTimer, formatMs } from '../src/game/timer.js';
 import { firstBlocker, placeTargets } from '../src/ui/connectionFocus.js';
+import { plugTrayLayout } from '../src/ui/plugTrayLayout.js';
 import { layoutLooseHandles, LOOSE_HANDLE_HEIGHT, LOOSE_HANDLE_WIDTH } from '../src/ui/looseHandleLayout.js';
 
 globalThis.Path2D = class {
@@ -432,6 +433,95 @@ for (const kind of ['occupied', 'mismatched']) {
     assert.equal(cable.ends[0].seatedPortId, from.id);
     assert.equal(cable.ends[1].seatedPortId, null);
     assert.equal(game.won, false);
+  });
+}
+
+test('Plugging accepts either end first via touch taps and drags across all 24 stages', () => {
+  for (const [w, h] of [[320, 480], [480, 290]]) {
+    for (const spec of COURSE_LEVELS) {
+      const game = loadLevel(spec, 'plugging', false);
+      game.settle();
+      const camera = createCamera();
+      camera.setViewport(w, h, 1);
+      camera.fitWorld(game.level.world);
+      const tray = plugTrayLayout(w, h, spec.cableCount);
+      const { top, left, gap, pairWidth, pairHeight } = tray;
+      camera.fitTouchBoard(boardBounds(game, { includeCurves: true }), top, game.level.ports);
+      const canvas = new Canvas();
+      const input = attachInput({ canvas, camera, game });
+      const touch = (clientX, clientY) => ({ pointerType: 'touch', pointerId: 1, button: 0, clientX, clientY });
+      const emit = (type, point) => canvas.dispatchEvent(Object.assign(new Event(type), point));
+      try {
+        for (const [index, cable] of game.level.cables.entries()) {
+          const cell = index % tray.size;
+          const ports = game.remainingTargets(cable);
+          if ((index + spec.index) % 2) ports.reverse();
+          for (const [step, port] of ports.entries()) {
+            const end = (index + step + Number(w > h)) % 2;
+            const point = touch(left + (cell % tray.columns) * (pairWidth + gap) + pairWidth * (end ? 0.75 : 0.25),
+              top + Math.floor(cell / tray.columns) * (pairHeight + gap) + pairHeight - 23);
+            const { x, y } = camera.worldToScreen(port.x, port.y);
+            input.beginConnectorPress(point, cable, end);
+            if (step === Number(w > h)) {
+              emit('pointerup', point);
+              assert.equal(input.state.selected?.cable, cable);
+              assert.equal(input.state.selected.end, end);
+              emit('pointerdown', touch(x, y));
+              emit('pointerup', touch(x + 5, y + 3));
+            } else {
+              emit('pointermove', touch(x, y));
+              input.update();
+              assert.equal(input.state.snapPort, port, spec.id);
+              emit('pointerup', touch(x, y));
+            }
+            assert.equal(cable.ends[end].seatedPortId, port.id, spec.id);
+            game.step(1 / 60);
+          }
+        }
+        assert(game.won, spec.id);
+        assert.deepEqual(game.stats, { moves: 2 * spec.cableCount, mistakes: 0 }, spec.id);
+      } finally {
+        input.dispose();
+      }
+    }
+  }
+});
+
+// Taps over the occupied jack used to jump to the free HDMI socket next
+// to it at the original mobile zoom (about 0.19 in both of these lessons).
+for (const [number, occupied, neighbor, source] of [[2, 'A02', 'A01', 0], [4, 'C01', 'C02', 1]]) {
+  test('Plugging stage ' + number + ' keeps a nearby tap on occupied ' + occupied, (t) => {
+    const game = loadLevel(COURSE_LEVELS[number - 1], 'plugging', false);
+    const camera = createCamera();
+    camera.setViewport(320, 568, 1);
+    camera.fitWorld(game.level.world);
+    camera.zoom = 0.19;
+    const canvas = new Canvas();
+    const results = [];
+    const input = attachInput({ canvas, game, camera, callbacks: {
+      onSeatResult: (result, cable, port) => results.push([result, port?.label]),
+    } });
+    t.after(input.dispose);
+    const port = game.level.ports.find((p) => p.label === occupied);
+    const cable = game.level.cables[1];
+    game.seat(game.level.cables[source], 0, port);
+    const { x, y } = camera.worldToScreen(port.x, port.y);
+    const aim = camera.screenToWorld(x - 1, y + 2.5);
+    assert.equal(game.nearestPortAny(aim.x, aim.y, 30 / camera.zoom), port);
+    assert.equal(game.findSnapPort(cable, aim.x, aim.y, 30 / camera.zoom, 1)?.label, neighbor);
+    assert(input.selectConnector(cable, 1));
+    for (const type of ['pointerdown', 'pointerup']) {
+      canvas.dispatchEvent(Object.assign(new Event(type), {
+        clientX: x - 1, clientY: y + 2.5, pointerType: 'touch', pointerId: 1, button: 0,
+      }));
+    }
+    assert.deepEqual(results, [['reject', occupied]]);
+    assert.equal(input.state.selected?.end, 1);
+    assert.equal(cable.ends[1].seatedPortId, null);
+    assert.deepEqual(game.stats, { moves: 1, mistakes: 0 });
+    const free = game.remainingTargets(cable)[0];
+    assert.equal(input.selectPort(free), 'correct');
+    assert.equal(game.winStatus().plugs, 2);
   });
 }
 

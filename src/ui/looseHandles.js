@@ -2,6 +2,17 @@ import { CONNECTORS } from '../config/connectors.js';
 import { handleEnds, layoutLooseHandles, looseHandleWidth, LOOSE_HANDLE_HEIGHT } from './looseHandleLayout.js';
 import '../styles/loose-handles.css';
 
+export function connectorButton(input, cable, end) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.addEventListener('pointerdown', (event) => input.beginConnectorPress(event, cable, end));
+  button.addEventListener('click', (event) => {
+    // Keyboard and assistive technology activation has no pointerdown.
+    if (event.detail === 0) input.selectConnector(cable, end);
+  });
+  return button;
+}
+
 /** Give crowded, tiny or misplaced plugs their own touch targets without moving the wires. */
 export function createLooseHandles(host, game, camera, input, options) {
   const layer = document.createElement('div');
@@ -21,14 +32,8 @@ export function createLooseHandles(host, game, camera, input, options) {
     const line = document.createElement('span');
     line.className = 'loose-handles__line';
     line.setAttribute('aria-hidden', 'true');
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = connectorButton(input, cable, end);
     button.className = 'loose-handle';
-    button.addEventListener('pointerdown', (event) => input.beginConnectorPress(event, cable, end));
-    button.addEventListener('click', (event) => {
-      // Keyboard and assistive technology activation has no pointerdown.
-      if (event.detail === 0) input.selectConnector(cable, end);
-    });
     layer.append(line, button);
     return { cable, end, number, line, button };
   }

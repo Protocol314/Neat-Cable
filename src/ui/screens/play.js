@@ -13,6 +13,7 @@ import { BOOT_MS } from '../../render/deviceEffects.js';
 import { createHUD } from '../hud.js';
 import { createConnectionPicker } from '../connectionPicker.js';
 import { createLooseHandles } from '../looseHandles.js';
+import { createPlugTray } from '../plugTray.js';
 import { createConnectionFocus } from '../connectionFocus.js';
 import { buildResultCard } from '../shareCard.js';
 import { capturePair } from '../../share/capture.js';
@@ -48,7 +49,7 @@ export function mount(root, params = {}) {
   const isView = mode === 'view'; // spectator: camera only, no interaction
   const layout = mode === 'plugging' ? 'plugging' : 'cleaning';
   const lesson = !isView && (layout === 'cleaning' || spec.intro === 'connect') ? spec.intro : null;
-  const focusWorkspace = !!lesson || (!isView && !!spec.courseGroup);
+  const focusWorkspace = !isView && !!(spec.intro || spec.courseGroup);
   const courseHint = !isView && layout === 'cleaning' && spec.courseHint;
   const timed = MODES[mode].timed;
   const currentMono = () => run?.mono ?? challenge?.mono ?? session.get().monochrome;
@@ -61,7 +62,7 @@ export function mount(root, params = {}) {
   document.title = `${stageLabel} · ${spec.title} (${MODES[mode].label}) · Neat-Cable`;
 
   const host = document.createElement('div');
-  host.className = 'play-root';
+  host.className = layout === 'plugging' ? 'play-root play-root--plugging' : 'play-root';
   root.appendChild(host);
   const compactView = window.matchMedia('(max-width: 640px), (pointer: coarse)');
 
@@ -106,8 +107,8 @@ export function mount(root, params = {}) {
     camera = createCamera();
     camera.setViewport(host.clientWidth || 1, host.clientHeight || 1, Math.min(window.devicePixelRatio || 1, 2));
     if (focusWorkspace) {
-      workArea = boardBounds(game);
-      portArea = boardBounds(game, { portsOnly: true });
+      workArea = boardBounds(game, { includeCurves: layout === 'plugging' });
+      portArea = layout === 'plugging' ? workArea : boardBounds(game, { portsOnly: true });
     }
     if (lesson === 'free-port') {
       blockedPort = game.level.ports.find((port) => (
@@ -200,17 +201,18 @@ export function mount(root, params = {}) {
     if (!isView) game.onWin = onWin;
 
     // minimap for large tiers / small viewports
-    const needMini = !lesson && spec.courseGroup !== 'maker' && (TIER_PARAMS[spec.tier].minimap
+    const needMini = (isView || !spec.intro) && spec.courseGroup !== 'maker' && (TIER_PARAMS[spec.tier].minimap
       || game.level.world.w / Math.max(1, host.clientWidth) > 2.4);
     if (needMini) buildMinimap();
     buildZoomControls();
-    fitInitialView();
-    if (!isView) looseHandles = createLooseHandles(host, game, camera, input, {
-      alwaysShow: layout === 'cleaning' && focusWorkspace,
+    if (layout === 'plugging') looseHandles = createPlugTray(host, game, camera, input, settings.tags);
+    else if (!isView) looseHandles = createLooseHandles(host, game, camera, input, {
+      alwaysShow: focusWorkspace,
       tags: settings.tags || lesson === 'match-labels' || lesson === 'free-port',
       readableTags: !!lesson || spec.courseGroup === 'desk' || spec.courseGroup === 'maker',
     });
 
+    fitInitialView();
     window.addEventListener('resize', onResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
 
@@ -293,9 +295,12 @@ export function mount(root, params = {}) {
       return;
     }
     // Leave initially visible ports outside the drag edge-pan zone.
+    const zoomTop = zoomControls.offsetTop;
+    const trayTop = looseHandles?.resize?.(compactView.matches, zoomTop);
     if (workArea) {
-      if (compactView.matches) camera.fitTouchBoard(portArea, zoomControls.offsetTop);
-      else camera.fitRegion(workArea);
+      if (compactView.matches) {
+        camera.fitTouchBoard(portArea, trayTop ?? zoomTop, trayTop == null ? null : game.level.ports);
+      } else camera.fitRegion(workArea);
     }
     fitted = host.clientWidth > 2 && host.clientHeight > 2;
   }
@@ -326,7 +331,7 @@ export function mount(root, params = {}) {
     const hiddenTags = looseHandles?.update(showHandles, currentMono());
     renderer.render(now, hiddenTags, focus?.targets);
     if (timed) hud.setTimer(formatMs((run?.totalMs ?? 0) + timer.elapsed(input.pendingSince)));
-    if (mmCtx) mmMap = drawMinimap(mmCtx, mmW, mmH, game.level, camera, focus?.targets);
+    if (mmCtx && !(layout === 'plugging' && compactView.matches)) mmMap = drawMinimap(mmCtx, mmW, mmH, game.level, camera, focus?.targets);
   }
 
   function confirmRunExit(action) {
