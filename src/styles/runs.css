@@ -1,6 +1,6 @@
 .runs { width: min(100%, 600px); }
 .runs p { color: #adb6c1; font-size: 14px; line-height: 1.55; }
-.runs .seg button { min-height: 42px; }
+.runs .lvsel__top .btn, .runs .seg button { min-height: 44px; }
 .runs__list {
   display: grid;
   gap: 12px;

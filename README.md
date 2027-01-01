@@ -33,7 +33,7 @@ Watch the devices as you work. The switch shows each active link, the display bo
 
 ### Workshops
 
-Open **WORKSHOPS** for **10 timed puzzles** across five rooms. Pick any board. Each room has two puzzles, and all ten are available from the start. [Try Night Shift on the modular synth](https://neat-cable.jtech-co.workers.dev/#challenge/v1/workshop/night-shift/1/patch/color/-).
+Open **WORKSHOPS** for **10 timed puzzles** across five rooms. Each puzzle has **8 cables**. On each room’s first board, follow the open sockets. On the second, unplug one lead to break a loop. All boards are available from the start. [Try Night Shift on the modular synth](https://neat-cable.jtech-co.workers.dev/#challenge/v1/workshop/night-shift/2/patch/color/-).
 
 | Room | Boards | What to do |
 |---|---|---|
@@ -41,11 +41,11 @@ Open **WORKSHOPS** for **10 timed puzzles** across five rooms. Pick any board. E
 | Broadcast Room | B1 First Take · B2 Remote Feed | Restore the video feeds and press **TAKE** on the requested input to put it on air. |
 | Retro Computing | R1 Cold Boot · R2 Print Queue | Find the VGA and PS/2 sockets, boot the CRT desktop and connect the printer. |
 | Modular Synth | S1 Night Shift · S2 Orbit Clock | Add a beat, bass and melody one lead at a time. Finish to hear a short ending. **Sound off** keeps the visual cues. |
-| Data Center | D1 Rack Pair · D2 Spine Link | Connect the racks, then clip each LC lead into **FIBER** and each RJ45 lead into **COPPER**. |
+| Data Center | D1 Rack Pair · D2 Spine Link | Connect four racks, then clip each LC lead into **FIBER** and each RJ45 lead into **COPPER**. |
 
-Each output has a fixed lead. Drag the plug to an input or tap the output and then the input. A **!** marks a misplaced plug. If the input you need is occupied, **MOVE** marks the plug to move first. When two plugs block each other, use the highlighted **Unplug** button to free one. On a keyboard, use the arrow keys to move between controls, `Enter` to choose, `Delete` to unplug and `Esc` to cancel.
+Each output has a fixed lead. Drag the plug to an input or tap the output and then the input. A **!** marks a misplaced plug. If the input you need is occupied, **MOVE** marks the plug to move first. When several plugs form a closed loop, use the highlighted **Unplug** button to free one. On a keyboard, use the arrow keys to move between controls, `Enter` to choose, `Delete` to unplug and `Esc` to cancel.
 
-Choose **COLOR** or **MONO** before starting. The timer stops at the last required action, including a live cut or the final tray clip. The synth ending adds no time. Each board has separate best times per palette. Finish in MONO with no mistakes and the fewest moves for **★ PERFECT NEAT**. Workshop clears leave the 24-stage course, runs and daily streak unchanged.
+Choose **COLOR** or **MONO** before starting. The timer stops at the last required action, including a live cut or the final tray clip. The synth ending adds no time. Each board has separate best times per palette. The eight-cable boards use fresh records and badges. Scores from the earlier layouts stay in local storage. Finish in MONO with no mistakes and the fewest moves for **★ PERFECT NEAT**. Workshop clears leave the 24-stage course, runs and daily streak unchanged.
 
 ### Daily Challenge
 
@@ -67,7 +67,7 @@ Choose **COLOR** or **MONO** before starting a run. The palette stays fixed unti
 | **Research Run** | 19-24 | Bring instruments online across several groups of connections. |
 | **Full Run** | 01-24 | Complete all four sections in order. |
 
-The clock starts with your first cable move and stops at the last correct connection on each Cleaning stage. The run total adds only those times. Loading, equipment startup and time spent on results are excluded. Select **Continue** between stages. After the finish, expand **Stage times** to review individual times and challenges.
+Each Cleaning stage is timed from the first press on a cable through the last correct connection. A canceled first gesture or a pinch to zoom does not start the clock. The run total adds only those times. Loading, equipment startup and time spent on results are excluded. Select **Continue** between stages. After the finish, expand **Stage times** to review individual times and challenges.
 
 **RESTART** starts the whole run over. Leaving early keeps completed stage records. A run gets its own record only when you finish it.
 

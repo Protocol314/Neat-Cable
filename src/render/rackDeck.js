@@ -6,8 +6,9 @@ function rackWidth(spec) { return 678 / (spec.cableCount / 2); }
 export function rackFace(g, spec) {
   chassis(g, 4, 5, 256, 250, '#354451');
   legend(g, 'OPTICAL  /  ODF', 132, 36, 18, '#beeefe');
-  for (const y of [64, 105, 146]) {
-    metal(g, 21, y - 13, 221, 39, 3, '#202a35', '#3a404c', '#121a22');
+  for (let i = 0; i < spec.cableCount / 2; i++) {
+    const y = 64 + i * 34;
+    metal(g, 21, y - 12, 221, 32, 3, '#202a35', '#3a404c', '#121a22');
     for (let k = 0; k < 6; k++) {
       const x = 33 + k * 29;
       box(g, x, y - 4, 24, 18, 2, '#619ac1', '#101821');
@@ -19,7 +20,7 @@ export function rackFace(g, spec) {
   for (let n = 0; n < spec.cableCount / 2; n++) {
     const x = 274 + pitch * n;
     chassis(g, x, 4, pitch - 6, 252, '#292f38');
-    legend(g, 'RACK ' + 'ABC'[n], x + pitch / 2, 24, 18, '#dfe7ed');
+    legend(g, 'RACK ' + spec.leads[spec.inputs[n * 2]].input[0], x + pitch / 2, 24, 18, '#dfe7ed');
     for (const dx of [13, pitch - 20]) {
       for (let j = 0; j < 16; j++) box(g, x + dx - 3, 48 + j * 11.5, 6, 6, 1, '#0b0d11', '#454f5e');
     }
@@ -52,7 +53,7 @@ export function rackLive(g, spec, live, done, ms) {
     const x = 274 + pitch * i;
     const optical = live[spec.inputs[i * 2]];
     const network = live[spec.inputs[i * 2 + 1]];
-    lamp(g, 224, 70 + i * 41, 6, '#62e5f4', optical);
+    lamp(g, 224, 69 + i * 34, 6, '#62e5f4', optical);
     lamp(g, x + pitch - 48, 59, 5, '#62e5f4', optical);
     for (let k = 1; k <= 4; k++) {
       lamp(g, x + pitch - 49, 59 + k * 40, 4, '#69ffac', network);

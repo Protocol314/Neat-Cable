@@ -88,6 +88,14 @@ export function broadcastLive(g, spec, live, done, ms) {
     if (live[i]) box(g, 39 + col * 40, 179, 32, 22, 3, mint);
     if (done && i === spec.take) box(g, 39 + col * 40, 204, 32, 22, 3, red);
   }
+  // Use the remaining switcher keys as output tallies as the signal
+  // reaches each monitor and recorder, even before the final cut.
+  for (const [i, lead] of spec.leads.entries()) {
+    if (!lead.needs.length) continue;
+    const x = 39 + i * 40;
+    box(g, x, 179, 32, 22, 3, live[i] ? mint : '#343c47');
+    legend(g, lead.out, x + 16, 190, 11, live[i] ? '#14261e' : '#c4d2e0', 28);
+  }
   box(g, 630, 22, 305, 137, 6, '#060708', done ? red : '#0f1114', 3);
   feed(g, done && spec.leads[spec.take].out, 636, 28, 293, 100, ms);
   const ready = live.every(Boolean);
@@ -184,9 +192,10 @@ export function retroLive(g, spec, live, done, ms) {
     for (let y = 36; y <= 174; y += 4) line(g, 286, y, 544, y, 1.1, '#00110e5a');
   }
   glass(g, 277, 27, 276, 158, 22);
+  for (const x of [617, 919]) lamp(g, x, 139, 4, '#ffb95c', live[3]);
+  for (let i = 5; i < live.length; i++) lamp(g, 146 + (i - 5) * 21, 188, 4, ink, live[i]);
   if (spec.number === 2) {
     lamp(g, 853, 129, 5, '#68ef9c', live[4]);
-    if (live[4]) legend(g, 'NEAT!', 769, 40, 23, '#383e47');
-    for (const x of [617, 919]) lamp(g, x, 139, 4, '#ffb95c', live[3]);
-  }
+    if (live[7]) legend(g, 'NEAT!', 769, 40, 23, '#383e47');
+  } else lamp(g, 196, 57, 4, ink, live[4]);
 }

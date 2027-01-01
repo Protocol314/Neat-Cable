@@ -4,7 +4,7 @@ import { boot, socket } from './patchPorts.js';
 import { box, disc, legend, metal } from './workshopHardware.js';
 import { DECK_W, DECK_H, deckStill } from './workshopDeck.js';
 
-const colors = ['#f0ad4e', '#59c3ef', '#f2756c', '#6fdfad', '#ae93ff', '#f389bd'];
+const colors = ['#f0ad4e', '#59c3ef', '#f2756c', '#6fdfad', '#ae93ff', '#f389bd', '#cfdf67', '#80a0ff'];
 const mint = '#75eaba';
 const amber = '#ffbf5c';
 const red = '#ff8e86';
@@ -20,6 +20,18 @@ function face(g, l, spec, selected) {
     const x = l.sources[i].x;
     const dest = l.inputs[i].x;
     const picked = selected === i;
+    if (l.staggered) {
+      const source = l.sources[i].box, input = l.inputs[i].box;
+      for (const tile of [source, input]) {
+        metal(g, tile.x + 1, tile.y, tile.w - 2, tile.h, 5, '#2b333d', '#424a55', '#191f28');
+      }
+      if (picked) box(g, source.x + 2, source.y + 1, source.w - 4, source.h - 2, 4, '#f2af3d14', amber, 2);
+      box(g, source.x + 3, source.y + 2, source.w - 6, 15, 3, picked ? amber : '#141921');
+      legend(g, lead.out, x, source.y + 10, 11, picked ? '#121417' : '#f1f3f8', source.w - 8);
+      legend(g, lead.input, dest, input.y + input.h - 10, 11, '#f1f3f8', input.w - 5);
+      socket(g, dest, l.inputs[i].y, lead.type, radius);
+      continue;
+    }
     const inset = pitch / 2 - 2;
     const band = top + radius + 7;
     for (const [center, y] of [[x, 1], [dest, h - band - 1]]) {
@@ -61,11 +73,14 @@ function drawLead(g, board, l, i, mono, selected, drag) {
   g.stroke(path);
   strokeCableStack(g, path, gauge, color, { highlight: selected === i });
   const bottom = lifted ? drag : loose ? { x: s.x, y: s.tip } : l.inputs[input];
-  boot(g, s.x, s.y, radius, color, type, true);
+  // A short tile has room for one complete plug below its nameplate.
+  if (!l.staggered || !loose || lifted || s.tip - s.y >= radius * 2.8) {
+    boot(g, s.x, s.y, radius, color, type, true);
+  }
   if (!lifted || board.phase !== 'tray') boot(g, bottom.x, bottom.y, radius, color, type, false, loose);
   if (loose && !lifted) {
     const x = s.x, y = s.tip - 1.6 * radius - 9;
-    flag(g, x, y, type, color, pitch < 70, pitch);
+    if (!l.staggered || y - 9 > s.y + radius) flag(g, x, y, type, color, pitch < 70, pitch);
   }
   g.restore();
 }
@@ -94,11 +109,11 @@ export function drawPatchBay(g, board, l, mono, { drag, hover, warning, still = 
   const { spec, selected, phase } = board;
   const active = drag?.i ?? selected;
   const clips = phase === 'tray' || (spec.trays && board.complete);
-  const { radius, pitch, bottom, top } = l;
+  const { radius, pitch, top } = l;
   const hint = !still && !drag ? board.blockedStep() : null;
   face(g, l, spec, active);
   for (const i of spec.inputs) {
-    const { x } = l.inputs[i];
+    const { x, y } = l.inputs[i];
     const free = board.owner(i) < 0;
     const selectedTarget = active === i && phase === 'patch';
     const ring = warning === i ? red : hover === i ? amber
@@ -106,11 +121,15 @@ export function drawPatchBay(g, board, l, mono, { drag, hover, warning, still = 
       : free && !mono ? colors[i] : selectedTarget ? '#f2f6ff' : null;
     if (ring && !still) {
       const size = radius + (hover === i ? 6 : 3);
-      disc(g, x, bottom, size, null, ring, hover === i ? 3 : 1.8);
+      disc(g, x, y, size, null, ring, hover === i ? 3 : 1.8);
     }
   }
-  for (const i of spec.inputs) {
-    if (i !== active) drawLead(g, board, l, i, mono, active);
+  // Crossed runs can pass directly over a loose connector. Keep every
+  // draggable tip in front of the seated wires, with the selection on top.
+  for (const loose of [false, true]) {
+    for (const i of spec.inputs) {
+      if (i !== active && (board.routes[i] == null) === loose) drawLead(g, board, l, i, mono, active);
+    }
   }
   if (active != null) drawLead(g, board, l, active, mono, active, drag);
   if (clips) trays(g, board, l, hover);
@@ -119,21 +138,25 @@ export function drawPatchBay(g, board, l, mono, { drag, hover, warning, still = 
     if (lead < 0 || drag?.i === lead) continue;
     const correct = board.correct(lead);
     const color = correct ? mint : red;
-    const x = p.x + Math.min(pitch * 0.28, radius * 1.58);
-    const r = Math.min(9, pitch * 0.15);
-    disc(g, x, bottom - radius * 0.8, r, color, '#0d1115');
-    legend(g, correct ? '✓' : '!', x, bottom - radius * 0.8 + 0.2, r * 1.45, '#14171d');
+    const source = l.sources[lead];
+    const width = l.staggered ? source.box.w : pitch;
+    const x = p.x + Math.min(width * 0.28, radius * 1.58);
+    const r = Math.min(9, width * 0.15);
+    disc(g, x, p.y - radius * 0.8, r, color, '#0d1115');
+    legend(g, correct ? '✓' : '!', x, p.y - radius * 0.8 + 0.2, r * 1.45, '#14171d');
     if (phase === 'take' && !spec.leads[i].needs.length && !still) {
-      flag(g, p.x, p.takeY, 'TAKE', amber, pitch < 70, pitch);
+      flag(g, p.x, p.takeY, 'TAKE', amber, pitch < 70, width);
     }
     if (!correct && !still) {
       const move = hint?.action === 'move' && hint.lead === lead;
-      flag(g, l.sources[lead].x, top + radius + 21, move ? 'MOVE' : '!', move ? amber : red, pitch < 55, pitch);
+      const y = l.staggered ? source.box.y + source.box.h - 11 : top + radius + 21;
+      flag(g, source.x, y, move ? 'MOVE' : '!', move ? amber : red, pitch < 55, width);
     }
     if (clips && !still && !board.complete) {
       const clipped = board.clipped.has(lead);
-      flag(g, l.sources[lead].x, l.trayLabelY, clipped ? '✓' : spec.leads[lead].type,
-        clipped ? mint : '#c7d1df', pitch < 70, pitch);
+      const y = l.staggered ? source.box.y + source.box.h - 11 : l.trayLabelY;
+      flag(g, source.x, y, clipped ? '✓' : spec.leads[lead].type,
+        clipped ? mint : '#c7d1df', pitch < 70, width);
     }
   }
 }

@@ -1,4 +1,5 @@
 import { MODES } from '../game/modes.js';
+import { formatMs } from '../game/timer.js';
 
 /**
  * DOM HUD overlay (Technical Whitepaper §5.2): timer, tier/level/mode labels,
@@ -68,7 +69,7 @@ export function createHUD(host, { spec, mode, stageLabel, run, challenge, onMenu
   const timer = document.createElement('span');
   timer.className = 'hud__timer timer';
   if (MODES[mode].timed) {
-    timer.textContent = '00:00.0';
+    timer.textContent = formatMs(run?.totalMs ?? 0);
   } else {
     timer.textContent = mode === 'view' ? 'VIEW' : mode === 'practice' ? 'PRACTICE' : 'UNTIMED';
     timer.style.color = 'var(--text-dim)';

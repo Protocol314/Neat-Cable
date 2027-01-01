@@ -107,7 +107,9 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     const selectable = !spectator && !st.spaceHeld && e.button === 0;
     const touch = e.pointerType === 'touch';
     const hit = selectable ? handle ?? hitConnector(e) : null;
-    press = { sx, sy, hit, selectable, touch };
+    // Pointer movement can arrive late or be coalesced into pointerup.
+    // Keep the original press until a completed action commits the clock.
+    press = { sx, sy, hit, selectable, touch, startedAt: performance.now() };
     st.mode = 'press';
   }
 
@@ -119,7 +121,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
       const { wx, wy } = st.pointer;
       clearSelection();
       dragStart = {
-        original: game.grabCable(cable, end, wx, wy), time: performance.now(),
+        original: game.grabCable(cable, end, wx, wy), time: press.startedAt,
         edgeX: panEdge(press.sx, camera.vw), edgeY: panEdge(press.sy, camera.vh, 52),
       };
       clearWrongTimer(cable, end);
@@ -195,7 +197,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
         st.pointer.sy = tap.sy;
         refreshWorldPointer();
       }
-      handleTap(tap.hit);
+      handleTap(tap.hit, tap.startedAt);
     }
   }
 
@@ -223,11 +225,11 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     callbacks.onSelectionChange?.(null);
   }
 
-  function selectConnector(cable, end) {
+  function selectConnector(cable, end, startedAt = performance.now()) {
     if (spectator || st.frozen || st.mode !== 'idle') return false;
     if (!validEnd(cable, end)) return false;
     st.selected = { cable, end };
-    selectionStartedAt = performance.now();
+    selectionStartedAt = startedAt;
     callbacks.onSelectionChange?.(st.selected);
     sfx('pick');
     return true;
@@ -267,7 +269,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     return true;
   }
 
-  function handleTap(hit) {
+  function handleTap(hit, startedAt) {
     if (st.selected) {
       const port = dropCandidate(st.selected.cable, st.selected.end);
       if (port) {
@@ -276,7 +278,7 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
       }
       clearSelection();
     }
-    if (hit) selectConnector(hit.cable, hit.end);
+    if (hit) selectConnector(hit.cable, hit.end, startedAt);
   }
 
   function releaseDrag() {
@@ -473,7 +475,9 @@ export function attachInput({ canvas, camera, game, spectator = false, callbacks
     // The HUD can preview the exact timestamp that recordInteraction will commit.
     get pendingSince() {
       if (interacted) return null;
-      return dragStart?.time ?? (st.selected ? selectionStartedAt : null);
+      if (dragStart) return dragStart.time;
+      if (st.selected) return selectionStartedAt;
+      return press?.hit ? press.startedAt : null;
     },
   };
 }

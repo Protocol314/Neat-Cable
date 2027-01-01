@@ -33,8 +33,14 @@ export function createConnectionPicker(host, game, input) {
     button.type = 'button';
     button.className = 'btn btn--small';
     button.textContent = label;
-    button.addEventListener('click', () => {
-      activate();
+    let pressedAt;
+    button.addEventListener('pointerdown', event => {
+      if (event.isPrimary && event.button === 0) pressedAt = performance.now();
+    });
+    button.addEventListener('pointercancel', () => { pressedAt = undefined; });
+    button.addEventListener('click', event => {
+      activate(event.detail ? pressedAt : undefined);
+      pressedAt = undefined;
       // Also cover browsers that do not focus clicked buttons.
       if (queued) focusNext = true;
     });
@@ -55,7 +61,7 @@ export function createConnectionPicker(host, game, input) {
         const where = !port ? ' loose' : ' at ' + port.label + (correct ? '' : ' · Misplaced');
         const label = 'Cable ' + (index + 1) + ' · ' + CONNECTORS[cable.type].label
           + ' · End ' + (end + 1) + where;
-        const button = action(label, () => input.selectConnector(cable, end));
+        const button = action(label, at => input.selectConnector(cable, end, at));
         if (correct) connected.append(button);
         else pending.push({ cable, index, button });
       });
@@ -81,7 +87,7 @@ export function createConnectionPicker(host, game, input) {
       prompt.textContent = seated.label + ' is connected. ' + (targets.length
         ? 'Use the other end for ' + targets.map((p) => p.label).join(' or ') + '.' : 'Both ends are connected.');
       if (targets.length) {
-        choices.append(action('Select the other end', () => input.selectConnector(cable, 1 - end)));
+        choices.append(action('Select the other end', at => input.selectConnector(cable, 1 - end, at)));
       }
     } else {
       prompt.textContent = 'Choose a port. Look for ' + targets.map((port) => port.label).join(' or ') + '.';

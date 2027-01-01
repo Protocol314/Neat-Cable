@@ -73,7 +73,7 @@ export function patchControls(surface, board, command, redraw) {
     const clipping = board.phase === 'tray';
     for (let i = 0; i < sources.length; i++) {
       const box = layout.sources[i].box;
-      place(sources[i], clipping ? { ...box, h: layout.trays[0].y - box.y - 1 } : box);
+      place(sources[i], clipping && !layout.staggered ? { ...box, h: layout.trays[0].y - box.y - 1 } : box);
       const dest = layout.inputs[i];
       place(inputs[i], board.phase === 'take' ? dest.takeBox : dest.box);
     }

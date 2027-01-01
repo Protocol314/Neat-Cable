@@ -7,7 +7,7 @@ const mint = '#73edb0';
 
 // Left: two-channel interface. Center: four mixer strips and an aux send.
 // Right: an amplifier with two separate moving-coil VU meters.
-export function studioFace(g) {
+export function studioFace(g, spec) {
   chassis(g, 2, 6, 220, 248, '#38546a');
   legend(g, 'I / O  02', 112, 35, 22);
   metal(g, 23, 60, 178, 52, 6, '#1e252c', '#080c10', '#364452');
@@ -21,7 +21,7 @@ export function studioFace(g) {
     const x = 268 + i * 55;
     box(g, x - 25, 19, 50, 221, 3, i === 4 ? '#16191f' : '#232931', '#ffffff18');
     const accent = ['#75cee9', '#75cee9', gold, gold, '#f47c73'][i];
-    legend(g, ['1', '2', 'L', 'R', 'FX'][i], x, 34, 16, accent);
+    legend(g, ['1', '2', 'L', 'R', spec.number === 1 ? 'FX' : 'CUE'][i], x, 34, 16, accent);
     dial(g, x, 68, 13, 0.22 + i * 0.12, accent);
     for (let j = 0; j < 9; j++) {
       line(g, x - 17, 104 + j * 12, x + 17, 104 + j * 12, 1, j === 4 ? '#d5dce1' : '#747780');
@@ -70,13 +70,22 @@ export function studioLive(g, spec, live, done, ms) {
       const color = j < 8 ? mint : j < 11 ? gold : '#fc7474';
       box(g, 55 + j * 10.5, 71 + i * 18, 8, 11, 1, live[i] && j < 3 + strength * 11 ? color : '#333942');
     }
-    const amp = live[live.length - 2 + i];
+    const amp = live[spec.leads.findIndex(lead => lead.input === (i ? 'AMP R' : 'AMP L'))];
     meter(g, 650 + i * 192, amp, amp ? strength : 0.01, 'LR'[i]);
     lamp(g, 576 + i * 192, 232, 5, mint, amp);
     legend(g, i ? 'RIGHT' : 'LEFT', 650 + i * 192, 232, 13, '#ded4bb');
   }
-  const order = [0, 1, live.length - 2, live.length - 1, spec.number === 2 ? 2 : -1];
-  order.forEach((channel, i) => lamp(g, 268 + i * 55, 222, 5, i === 4 ? gold : mint, live[channel]));
+  // The two headphone feeds and the recorder can light independently.
+  if (spec.number === 2) {
+    for (let i = 5; i < spec.cableCount; i++) {
+      const x = 43 + (i - 5) * 64;
+      lamp(g, x, 51, 5, i === 7 ? '#ff796b' : gold, live[i]);
+      legend(g, spec.leads[i].input, x + 25, 51, 11, '#dce5ef', 34);
+    }
+  }
+  const strips = spec.number === 1 ? [0, 1, 4, 5] : [0, 1, 3, 4];
+  strips.forEach((channel, i) => lamp(g, 268 + i * 55, 222, 5, mint, live[channel]));
+  lamp(g, 488, 222, 5, gold, spec.number === 1 ? live[2] && live[3] : live[2]);
 }
 
 // Illuminated Eurorack modules around a dual trace display and step sequencer.
@@ -91,7 +100,7 @@ export function synthFace(g, spec) {
     const accent = ['#ab94fe', '#5fdac1', '#ff9269', '#ffd35c', '#b8c0ce'][i];
     chassis(g, x, 14, 108, 232, i % 2 ? '#b7baba' : '#34303e');
     const ink = i % 2 ? '#1d2027' : '#ddd6f1';
-    legend(g, spec.leads[i]?.out || 'MIX', x + 54, 43, 18, ink);
+    legend(g, spec.leads[i].out, x + 54, 43, 18, ink);
     line(g, x + 20, 58, x + 88, 58, 3, accent);
     dial(g, x + 54, 104, 28, 0.24 + i * 0.144, accent);
     dial(g, x + 30, 165, 14, 0.38, accent);
@@ -104,15 +113,18 @@ export function synthFace(g, spec) {
   chassis(g, 369, 14, 332, 232, '#21242b');
   legend(g, 'S E Q  /  1 6', 535, 40, 17, '#dddaf6');
   metal(g, 390, 57, 290, 104, 5, '#090d15', '#020408', '#35353d');
-  legend(g, '1                 9', 533, 220, 14, '#9194a8');
+  for (let i = 5; i < spec.cableCount; i++) {
+    legend(g, spec.leads[i].out, 445 + (i - 5) * 95, 222, 15, '#d5dbef');
+  }
 }
 
 export function synthLive(g, spec, live, done, ms, step) {
-  const colors = ['#c5a9ff', '#5df2bd', '#ff936b', '#ffdb61', '#e8edf6'];
+  const colors = ['#c5a9ff', '#5df2bd', '#ff936b', '#ffdb61', '#e8edf6', '#f291bc', '#84d7ff', '#bbec74'];
   const on = live.some(Boolean);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < live.length; i++) {
     const x = i < 3 ? 36 + i * 111 : 704 + (i - 3) * 111;
-    lamp(g, x + 54, 209, 5, colors[i], live[i] ?? on);
+    if (i < 5) lamp(g, x + 54, 209, 5, colors[i], live[i]);
+    else lamp(g, 414 + (i - 5) * 95, 222, 5, colors[i], live[i]);
   }
   const x = 399, y = 66;
   box(g, x, y, 272, 86, 3, '#090f19');

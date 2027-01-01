@@ -13,24 +13,40 @@ export function patchLayout(spec, w, h) {
   const edge = Math.min(14, w * 0.02);
   const pitch = (w - 2 * edge) / count;
   const center = column => edge + (column + 0.5) * pitch;
-  const radius = Math.min(18, pitch * 0.205, h * 0.061);
+  // On phones eight adjacent 44px buttons would overlap. Keep the eight
+  // physical lanes but stagger neighbouring plug and socket pairs by a row.
+  const staggered = pitch < 46;
+  const radius = staggered ? Math.min(10, pitch * 0.24, h * 0.031) : Math.min(18, pitch * 0.205, h * 0.061);
   const top = Math.min(h * 0.21, radius * 1.9 + 30);
   const bottom = h - top;
-  const mid = h / 2;
   const gap = bottom - top;
+  const row = Math.max(44, Math.min(88, (h - 58) / 4));
+  const socketRow = Math.max(44, row * 0.82);
+  const tileWidth = Math.min(54, pitch + edge * 2 - 1);
+  const mid = staggered ? Math.min(h / 2, h - 2 * socketRow - 28) : h / 2;
   // Allow a finger to start just beyond the metal tip or the strain relief.
   const reach = radius * JACK_TIP + 5;
   const inputY = bottom - Math.max(22, radius * BOOT_LENGTH + 4);
   const sources = spec.leads.map((_, i) => {
     const x = center(i);
-    const y = top + gap * (0.44 + (i % 2) * 0.09);
-    return { x, y: top, tip: y, box: { x: x - pitch / 2 + 1, y: 3, w: pitch - 2, h: y + reach - 3 } };
+    if (staggered) {
+      const y = 2 + (i % 2) * (row + 2);
+      const box = { x: x - tileWidth / 2, y, w: tileWidth, h: row };
+      return { x, y: y + 17 + radius * 0.6, tip: y + row - reach, box };
+    }
+    const tip = top + gap * (0.44 + (i % 2) * 0.09);
+    return { x, y: top, tip, box: { x: x - pitch / 2 + 1, y: 3, w: pitch - 2, h: tip + reach - 3 } };
   });
   const inputs = spec.leads.map((_, i) => {
-    const x = center(spec.inputs.indexOf(i));
+    const column = spec.inputs.indexOf(i);
+    const x = center(column);
+    if (staggered) {
+      const y = h - (1 + column % 2) * (socketRow + 2);
+      const box = { x: x - tileWidth / 2, y, w: tileWidth, h: socketRow };
+      // The flag sits over the seated jack. Its input name stays visible.
+      return { x, y: y + socketRow * 0.39, box, takeBox: box, takeY: y + socketRow * 0.39 };
+    }
     const box = { x: x - pitch / 2 + 1, y: inputY, w: pitch - 2, h: h - 3 - inputY };
-    // TAKE appears above a seated BNC connector. Make the flag and the
-    // entire lower panel one target once the broadcast switcher is armed.
     const takeY = bottom - radius - 20;
     const takeBox = { ...box, y: takeY - 13, h: h - takeY + 10 };
     return { x, y: bottom, box, takeBox, takeY };
@@ -40,7 +56,7 @@ export function patchLayout(spec, w, h) {
     type, x: edge + (trayWidth + 12) * i, y: mid - 23, w: trayWidth, h: 46,
   }));
   const trayLabelY = Math.min(top + radius + 19, trays[0].y - 12);
-  return { w, h, edge, pitch, top, bottom, mid, radius, sources, inputs, trays, trayLabelY };
+  return { w, h, edge, pitch, top, bottom, mid, radius, sources, inputs, trays, trayLabelY, staggered };
 }
 
 export function zoneAt(zones, x, y) {
@@ -64,8 +80,18 @@ export function wireShape(board, layout, i) {
     return [start, { x, y: mid - 9 }, { x, y: mid },
       { x: stop.x, y: mid }, { x: stop.x, y: mid + 9 }, stop];
   }
-  // A relaxed, vertical S with a small lateral bow. Loose ends stay in their
-  // own columns so even six adjacent plugs remain separately selectable.
+  // Keep bends in the open space between the two staggered banks. This
+  // leaves every label and the loose plugs clear of crossing wires.
+  if (layout.staggered && seated) {
+    const exit = sources[1].box.y + sources[1].box.h;
+    const entry = Math.min(...inputs.map(p => p.box.y));
+    const bend = (entry - exit) * 0.25;
+    return [start, { x, y: exit - 6 }, { x, y: exit },
+      { x: x + (stop.x - x) * 0.18, y: exit + bend },
+      { x: stop.x + (x - stop.x) * 0.18, y: entry - bend },
+      { x: stop.x, y: entry }, { x: stop.x, y: entry + 6 }, stop];
+  }
+  // A relaxed, vertical S with a small lateral bow. Loose ends stay in their own lanes.
   const bow = Math.min(pitch * 0.21, span * 0.28, 27) * (i % 2 ? 1 : -1);
   const slack = seated && board.spec.trays ? 1.6 : 1;
   return Array.from({ length: 13 }, (_, step) => {

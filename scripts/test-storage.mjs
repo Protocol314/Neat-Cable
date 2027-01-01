@@ -51,9 +51,13 @@ test('workshop records survive reload, isolate palettes and revisions and follow
   assert.equal(q.patchBest(board, true), 9800);
   assert.equal(q.patchBest(board, false), 8101);
   assert(q.patchPerfect(board));
-  const revision = { ...board, recordRevision: 2 };
-  assert(!q.patchPerfect(revision));
-  assert.equal(q.patchBest(revision, false), null);
+  const oldBoard = { ...board, recordRevision: 1 };
+  assert(!q.patchPerfect(oldBoard));
+  assert.equal(q.patchBest(oldBoard, false), null);
+  q.recordPatch(oldBoard, true, 2550, true);
+  const reloaded = await fresh();
+  assert.equal(reloaded.patchBest(board, true), 9800);
+  assert.equal(reloaded.patchBest(oldBoard, true), 2550);
   assert.equal(q.getBest(stage, 'cleaning', false), 3700);
   assert.equal(q.dailyStreak('2027-01-01'), 0);
   assert.equal(q.totalCleared(), 1);

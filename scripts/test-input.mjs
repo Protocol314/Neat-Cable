@@ -124,9 +124,51 @@ for (const [name, index, w, h, tip] of [
   });
 }
 
+test('all eight workshop lanes accept each tip and socket without capturing a neighbour', t => {
+  const { board, input, commands, pointer } = workshopInput(t, 'rack-pair');
+  for (const [w, h] of [[288, 232], [304, 243], [344, 310], [383, 365], [384, 365], [820, 410]]) {
+    const layout = patchLayout(board.spec, w, h);
+    input.resize(layout);
+    for (const [i, source] of layout.sources.entries()) {
+      const target = layout.inputs[i];
+      const start = { x: source.x, y: source.tip + 1.78 * layout.radius };
+      for (const side of [-1, 1]) {
+        pointer('pointerdown', start, 100);
+        pointer('pointerup', { x: target.x + side * (target.box.w / 2 - 2), y: target.y }, 360);
+        assert.deepEqual(commands.splice(0), [['source', i, 100, false], ['input', i, 360, false]]);
+      }
+    }
+  }
+});
+
+test('a short staggered board keeps both rows clear of active tray controls', t => {
+  const { board, input, commands, pointer, layout } = workshopInput(t, 'rack-pair', 0, 288, 232);
+  while (board.phase === 'patch') {
+    const open = board.spec.inputs.find(i => board.owner(i) < 0);
+    assert(board.select(open));
+    assert.equal(board.connect(open), 'linked');
+  }
+  input.refresh();
+  for (const [i, source] of layout.sources.entries()) {
+    const tray = layout.trays[i < 4 ? 0 : 1];
+    pointer('pointerdown', { x: source.x, y: source.box.y + source.box.h - 2 }, 105);
+    pointer('pointerup', { x: tray.x + tray.w / 2, y: tray.y + 2 }, 280);
+    assert.deepEqual(commands.splice(0), [['source', i, 105, false], ['tray', tray.type, 280, false]]);
+    assert(board.select(i));
+    assert.equal(board.clip(tray.type), 'clipped');
+    input.refresh();
+  }
+  assert(board.complete);
+});
+
 test('finger drift within the same TAKE button is accepted but sliding to another is cancelled', t => {
   const { pointer, board, input, commands, goal, layout } = workshopInput(t, 'first-take', 0);
-  for (const i of board.spec.inputs) { board.select(i); board.connect(i); }
+  while (board.phase === 'patch') {
+    const open = board.spec.inputs.find(i => board.owner(i) < 0);
+    assert(board.select(open));
+    assert.equal(board.connect(open), 'linked');
+  }
+  assert.equal(board.phase, 'take');
   input.refresh();
   pointer('pointerdown', goal, 100);
   pointer('pointerup', layout.inputs[1], 170);
@@ -350,6 +392,32 @@ test('uses the fresh pointer-up position without a physics frame', (t) => {
   assert.equal(starts.length, 1);
   assert(Number.isFinite(starts[0]));
 });
+
+for (const gesture of ['tap', 'drag', 'drag without pointermove']) {
+  test('first touch includes the full press until seating: ' + gesture, t => {
+    const { game, input, starts, pointer, tap, loose, goal } = firstBoot(t);
+    const timer = createTimer();
+    let now = 90;
+    t.mock.method(performance, 'now', () => now);
+    game.onWin = seatedAt => {
+      timer.start(starts[0]);
+      timer.stop(seatedAt);
+    };
+    pointer('pointerdown', loose, 'touch');
+    now += 180;
+    if (gesture === 'tap') pointer('pointerup', loose, 'touch');
+    if (gesture === 'drag') pointer('pointermove', goal, 'touch');
+    const preview = timer.elapsed(input.pendingSince);
+    assert.equal(starts.length, 0);
+    now += 120;
+    if (gesture === 'tap') tap(goal);
+    else pointer('pointerup', goal, 'touch');
+    assert(game.won);
+    assert.equal(timer.elapsed(), 300);
+    assert.equal(preview, 180);
+    assert.deepEqual(starts, [90]);
+  });
+}
 
 test('the first selection previews the same time that the first seat commits', (t) => {
   const { input, starts, tap, loose, goal } = firstBoot(t);

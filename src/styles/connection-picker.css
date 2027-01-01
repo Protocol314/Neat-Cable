@@ -9,7 +9,7 @@
 
 .connection-picker > summary {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   cursor: pointer;
   list-style: none;
   pointer-events: auto;
@@ -51,13 +51,14 @@
 
 .connection-picker__choices > button,
 .connection-picker__connected > button {
-  min-height: 42px;
+  min-height: 44px;
   justify-content: flex-start;
   text-align: left;
   padding-inline: 8px;
 }
 
 .connection-picker__connected > summary {
+  min-height: 44px;
   cursor: pointer;
   color: var(--text-dim);
   padding: 10px 4px;
@@ -84,7 +85,7 @@
 .connection-picker__ports button:disabled { opacity: 0.75; cursor: not-allowed; }
 .connection-picker__ports button:disabled small { color: #ff9b88; }
 .connection-picker__controls { display: flex; gap: 4px; }
-.connection-picker__controls button { flex: 1; min-height: 40px; padding-inline: 4px; }
+.connection-picker__controls button { flex: 1; min-height: 44px; padding-inline: 4px; }
 .connection-picker__controls:empty, .connection-picker__status:empty { display: none; }
 
 .connection-picker__status { color: var(--text-dim); }

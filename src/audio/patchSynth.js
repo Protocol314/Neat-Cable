@@ -39,23 +39,28 @@ function voice(context, output, at, hz, duration, gain, type, attack = 0.007, gl
 function playStep(ctx, channels, pattern, tick, at, unit, ending) {
   const note = (i, semis, length, gain, type = 'sine', attack) =>
     voice(ctx, channels[i], at, freq(pattern.root + semis), length * unit, gain, type, attack);
-  if (channels[0]) {
-    if (ending || pattern.beat.includes(tick)) voice(ctx, channels[0], at, 137, 0.34, 0.64, 'sine', 0.003, 47);
-    if (!ending && tick % 8 === 4) {
-      voice(ctx, channels[0], at, 227, 0.096, 0.18, 'triangle', 0.002, 171);
-      voice(ctx, channels[0], at + 0.01, 343, 0.055, 0.09, 'triangle');
-    }
+  // The rim, keys overtone and upper pad tones have their own gates.
+  // With every lead connected the original loop and output level are intact.
+  if (channels[0] && (ending || pattern.beat.includes(tick))) {
+    voice(ctx, channels[0], at, 137, 0.34, 0.64, 'sine', 0.003, 47);
+  }
+  if (channels[5] && !ending && tick % 8 === 4) {
+    voice(ctx, channels[5], at, 227, 0.096, 0.18, 'triangle', 0.002, 171);
+    voice(ctx, channels[5], at + 0.01, 343, 0.055, 0.09, 'triangle');
   }
   if (channels[1] && (ending || pattern.bass[tick] != null)) {
     note(1, ending ? 0 : pattern.bass[tick], ending ? 6 : 3.3, 0.36, 'triangle');
   }
-  if (channels[2] && (ending || pattern.keys[tick] != null)) {
+  if (ending || pattern.keys[tick] != null) {
     const key = ending ? 36 : pattern.keys[tick];
-    note(2, key, ending ? 6 : 3.25, 0.17);
-    note(2, key + 12, 1.7, 0.04, 'triangle');
+    if (channels[2]) note(2, key, ending ? 6 : 3.25, 0.17);
+    if (channels[6]) note(6, key + 12, 1.7, 0.04, 'triangle');
   }
-  if (channels[3] && (ending || tick % 8 === 0)) {
-    for (const semis of pattern.pad[ending ? 0 : tick >> 4]) note(3, semis, ending ? 6 : 12, 0.075, 'sine', 0.09);
+  if (ending || tick % 8 === 0) {
+    for (const [index, semis] of pattern.pad[ending ? 0 : tick >> 4].entries()) {
+      const part = index < 2 ? 3 : 7;
+      if (channels[part]) note(part, semis, ending ? 6 : 12, 0.075, 'sine', 0.09);
+    }
   }
   if (channels[4] && !ending && (tick % 4 === 2 || tick % 8 === 7)) {
     for (const hz of [4140, 5830, 7247]) voice(ctx, channels[4], at, hz, 0.055, 0.035, 'sine', 0.002);
