@@ -71,6 +71,9 @@ function drawLead(g, board, l, i, mono, selected, drag) {
 }
 
 function trays(g, board, l, hover) {
+  const [fiber, copper] = l.trays;
+  const seam = fiber.x + fiber.w;
+  metal(g, seam - 3, l.mid - 11, copper.x - seam + 6, 22, 2, '#232c36', '#3e4854', '#131922');
   for (const [j, rect] of l.trays.entries()) {
     const { x, y, w, h, type } = rect;
     const lit = hover === type;
@@ -92,6 +95,7 @@ export function drawPatchBay(g, board, l, mono, { drag, hover, warning, still = 
   const active = drag?.i ?? selected;
   const clips = phase === 'tray' || (spec.trays && board.complete);
   const { radius, pitch, bottom, top } = l;
+  const hint = !still && !drag ? board.blockedStep() : null;
   face(g, l, spec, active);
   for (const i of spec.inputs) {
     const { x } = l.inputs[i];
@@ -122,10 +126,13 @@ export function drawPatchBay(g, board, l, mono, { drag, hover, warning, still = 
     if (phase === 'take' && !spec.leads[i].needs.length && !still) {
       flag(g, p.x, p.takeY, 'TAKE', amber, pitch < 70, pitch);
     }
-    if (!correct && !still) flag(g, l.sources[lead].x, top + radius + 21, '!', red, false, pitch);
+    if (!correct && !still) {
+      const move = hint?.action === 'move' && hint.lead === lead;
+      flag(g, l.sources[lead].x, top + radius + 21, move ? 'MOVE' : '!', move ? amber : red, pitch < 55, pitch);
+    }
     if (clips && !still && !board.complete) {
       const clipped = board.clipped.has(lead);
-      flag(g, l.sources[lead].x, top + radius + 19, clipped ? '✓' : spec.leads[lead].type,
+      flag(g, l.sources[lead].x, l.trayLabelY, clipped ? '✓' : spec.leads[lead].type,
         clipped ? mint : '#c7d1df', pitch < 70, pitch);
     }
   }

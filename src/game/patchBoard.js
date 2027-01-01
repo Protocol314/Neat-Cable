@@ -31,6 +31,19 @@ export function createPatchBoard(spec) {
   const correct = i => valid(i) && routes[i] === i;
   const owner = input => routes.indexOf(input);
   const eligible = i => valid(i) && (phase === 'patch' || (phase === 'tray' && !clipped.has(i)));
+  // Follow the plugs occupying successive destinations. In an open chain
+  // the last one can move directly. Only a closed swap needs an unplug.
+  function blockedStep() {
+    if (phase !== 'patch' || selected == null || correct(selected)) return null;
+    let i = selected;
+    for (let n = 0; n < cableCount; n++) {
+      const blocker = owner(i);
+      if (blocker < 0) return i === selected ? null : { action: 'move', lead: i };
+      if (blocker === selected) return { action: 'unplug', lead: selected };
+      i = blocker;
+    }
+    return null;
+  }
   function signals() {
     const live = [];
     for (const [i, lead] of leads.entries()) {
@@ -93,7 +106,7 @@ export function createPatchBoard(spec) {
     return { checks, perfect: phase === 'done' && checks.every(check => check.ok) };
   }
   return {
-    spec, routes, clipped, stats, eligible, correct, owner, signals, select, connect, unplug, clip, take, precision,
+    spec, routes, clipped, stats, eligible, correct, owner, blockedStep, signals, select, connect, unplug, clip, take, precision,
     cancel() { selected = null; },
     get linked() { return routes.filter((route, i) => route === i).length; },
     get selected() { return selected; },

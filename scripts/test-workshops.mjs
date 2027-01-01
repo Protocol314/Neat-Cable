@@ -4,6 +4,7 @@ import { WORKSHOPS, PATCH_BOARDS, getPatchBoard } from '../src/config/workshops.
 import { createPatchBoard, minimumActions, trayFor } from '../src/game/patchBoard.js';
 import { patchLayout, liftedWire, wireShape, zoneAt } from '../src/engine/patchLeads.js';
 import { challengeUrl, parseChallenge, targetDelta } from '../src/share/challengeLink.js';
+import { instruction, trayPrompt, waitingFor } from '../src/ui/patchHints.js';
 import { resultMeta } from '../src/ui/resultMeta.js';
 
 function solve(board) {
@@ -76,6 +77,57 @@ for (const spec of PATCH_BOARDS) {
   });
 }
 
+test('blocked leads point to the free end of each chain or a necessary unplug', () => {
+  for (const [id, index, first, action] of [
+    ['cue-mix', 3, 3, 'unplug'], ['print-queue', 2, 2, 'unplug'],
+    ['remote-feed', 0, 1, 'move'], ['orbit-clock', 4, 0, 'move'],
+    ['spine-link', 2, 1, 'move'], ['spine-link', 5, 3, 'move'],
+  ]) {
+    const b = createPatchBoard(getPatchBoard(id));
+    assert.equal(b.blockedStep(), null);
+    b.select(index);
+    assert.deepEqual(b.blockedStep(), { action, lead: first });
+    assert(instruction(b).includes(b.spec.leads[first].out + ' first.'));
+    assert.equal(b.connect(index), 'occupied');
+    assert.deepEqual(b.stats, { moves: 0, mistakes: 0 });
+    for (let n = 0; n < b.spec.cableCount && !b.correct(index); n++) {
+      const step = b.blockedStep();
+      if (step?.action === 'unplug') assert(b.unplug());
+      else {
+        const i = step?.lead ?? index;
+        if (b.selected !== i) b.select(i);
+        assert.equal(b.blockedStep(), null);
+        assert.equal(b.connect(i), 'linked');
+      }
+      if (b.phase === 'patch' && !b.correct(index)) b.select(index);
+    }
+    assert(b.correct(index));
+    assert.equal(b.blockedStep(), null);
+    solve(b);
+    assert(b.precision(true).perfect);
+  }
+});
+
+test('signal and tray hints name a remaining task without changing progress', () => {
+  const b = createPatchBoard(getPatchBoard('rack-pair'));
+  for (const i of [2, 0, 1, 3]) {
+    b.select(i);
+    assert.equal(b.connect(i), 'linked');
+    assert.equal(waitingFor(b, 2), i === 2 ? 'A NET linked. Waiting for ODF 1.' : '');
+  }
+  assert.equal(b.phase, 'tray');
+  assert.match(trayPrompt(b, 'FIBER'), /LC plug/);
+  assert.match(trayPrompt(b, 'COPPER'), /RJ45 plug/);
+  assert.equal(b.selected, null);
+  for (const i of [0, 1]) {
+    b.select(i);
+    assert.equal(b.blockedStep(), null);
+    assert.equal(b.clip('FIBER'), 'clipped');
+  }
+  assert.match(trayPrompt(b, 'FIBER'), /full.*RJ45/);
+  assert.deepEqual(b.stats, { moves: 6, mistakes: 0 });
+});
+
 test('audio channels depend on their own upstream signal and go silent when it is removed', () => {
   const b = createPatchBoard(getPatchBoard('stereo-check'));
   for (const i of [2, 3, 1]) { b.select(i); b.connect(i); }
@@ -134,7 +186,7 @@ test('all workshop links restore their own layout, palette and personal target',
 
 test('plug and input hit areas stay separate with usable sizes on short or narrow displays', () => {
   for (const spec of PATCH_BOARDS) {
-    for (const [w, h] of [[288, 210], [304, 310], [354, 380], [520, 210], [800, 420]]) {
+    for (const w of [288, 304, 344, 374, 412, 520, 820]) for (const h of [210, 232, 243, 310, 365, 410]) {
       const layout = patchLayout(spec, w, h);
       const sockets = layout.inputs.map(p => p.box);
       const plugs = layout.sources.map(p => p.box);
@@ -144,16 +196,42 @@ test('plug and input hit areas stay separate with usable sizes on short or narro
         assert.equal(zoneAt([...plugs, ...sockets], rect.x + rect.w / 2, rect.y + rect.h / 2), i);
       }
       assert(Math.max(...plugs.map(b => b.y + b.h)) < Math.min(...sockets.map(b => b.y)));
+      if (spec.trays) {
+        assert(layout.trayLabelY + 9 < layout.trays[0].y);
+        assert(layout.trays[0].y + layout.trays[0].h < Math.min(...sockets.map(b => b.y)));
+      }
       for (const [i, p] of layout.sources.entries()) {
         assert.equal(zoneAt(plugs, p.x, p.tip), i);
+        // Include the full TS/TRS metal nose and the top of a seated boot.
+        assert.equal(zoneAt(plugs, p.x, p.tip + 1.78 * layout.radius + 4), i);
         const target = layout.inputs[i];
         assert.equal(zoneAt(sockets, target.x, target.y), i);
+        assert.equal(zoneAt(sockets, target.x, target.y - 1.55 * layout.radius - 3), i);
         if (spec.take != null && !spec.leads[i].needs.length) {
           const takeZones = layout.inputs.map(p => p.takeBox);
           for (const y of [target.takeY - 9, target.takeY + 9, target.y, h - 10]) {
             assert.equal(zoneAt(takeZones, target.x, y), i);
           }
         }
+      }
+    }
+  }
+});
+
+test('clipped leads turn behind the tray, even on tall boards', () => {
+  for (const spec of PATCH_BOARDS.filter(s => s.trays)) {
+    const b = createPatchBoard(spec);
+    solve(b);
+    for (const [w, h] of [[288, 210], [374, 365], [820, 410]]) {
+      const layout = patchLayout(spec, w, h);
+      const tray = layout.trays[0];
+      for (const i of b.clipped) {
+        const points = wireShape(b, layout, i);
+        const turns = points.slice(1, -1);
+        assert(turns.every(p => p.y > tray.y && p.y < tray.y + tray.h));
+        // The spline uses two neighbours per end to set its tangent.
+        assert(points.slice(0, 3).every(p => p.x === layout.sources[i].x));
+        assert(points.slice(-3).every(p => p.x === layout.inputs[i].x));
       }
     }
   }

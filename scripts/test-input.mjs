@@ -69,14 +69,19 @@ function firstBoot(t) {
   };
 }
 
-function workshopInput(t) {
+function workshopInput(t, name = 'remote-feed', index = 1, w = 304, h = 232) {
   let focused = null, now = 100;
   t.mock.method(performance, 'now', () => now);
   const controls = [], commands = [];
-  const board = createPatchBoard(getPatchBoard('remote-feed'));
-  const layout = patchLayout(board.spec, 304, 232);
+  const board = createPatchBoard(getPatchBoard(name));
+  const layout = patchLayout(board.spec, w, h);
   class Zone extends EventTarget {
     style = {};
+    getBoundingClientRect() {
+      const { left, top, width, height } = this.style;
+      const x = parseFloat(left), y = parseFloat(top);
+      return { left: x, top: y, right: x + parseFloat(width), bottom: y + parseFloat(height) };
+    }
     setAttribute(name, value) { this[name] = value; }
     setPointerCapture(id) { this.captured = id; }
     hasPointerCapture(id) { return this.captured === id; }
@@ -90,17 +95,45 @@ function workshopInput(t) {
   });
   const input = patchControls(surface, board, (...args) => commands.push(args), () => {});
   input.resize(layout);
-  const plug = controls[1];
-  const start = layout.sources[1], goal = layout.inputs[1];
+  const plug = controls[index];
+  const start = layout.sources[index], goal = layout.inputs[index];
   function pointer(type, pos, at, pointerId = 1) {
     now = at;
     const e = Object.assign(new Event(type), {
       clientX: pos.x, clientY: pos.y, pointerId, isPrimary: pointerId === 1, pointerType: 'touch', button: 0,
     });
-    (type === 'pointerdown' ? plug : surface).dispatchEvent(e);
+    const target = type !== 'pointerdown' ? surface : controls.find(el => {
+      const r = el.getBoundingClientRect();
+      return !el.hidden && !el.disabled && pos.x >= r.left && pos.x < r.right && pos.y >= r.top && pos.y < r.bottom;
+    });
+    target?.dispatchEvent(e);
   }
   return { input, board, layout, commands, plug, start, goal, pointer, focus: () => focused };
 }
+
+for (const [name, index, w, h, tip] of [
+  ['stereo-check', 0, 304, 243, 1.78], ['night-shift', 0, 344, 365, 1.78],
+  ['cold-boot', 0, 374, 365, 1.31], ['cold-boot', 1, 374, 365, 1.56],
+]) {
+  test(name + ' accepts a drag starting on the visible tip of plug ' + index, t => {
+    const { pointer, start, goal, layout, commands } = workshopInput(t, name, index, w, h);
+    pointer('pointerdown', { x: start.x, y: start.tip + layout.radius * tip - 1 }, 100);
+    pointer('pointerup', goal, 500);
+    assert.deepEqual(commands, [['source', index, 100, false], ['input', index, 500, false]]);
+  });
+}
+
+test('finger drift within the same TAKE button is accepted but sliding to another is cancelled', t => {
+  const { pointer, board, input, commands, goal, layout } = workshopInput(t, 'first-take', 0);
+  for (const i of board.spec.inputs) { board.select(i); board.connect(i); }
+  input.refresh();
+  pointer('pointerdown', goal, 100);
+  pointer('pointerup', layout.inputs[1], 170);
+  assert.deepEqual(commands, []);
+  pointer('pointerdown', goal, 200);
+  pointer('pointerup', { x: goal.x + 13, y: goal.y }, 280);
+  assert.deepEqual(commands, [['input', 0, 280, false]]);
+});
 
 test('a workshop drag includes the full interval through the final release', t => {
   const { pointer, start, goal, input, commands } = workshopInput(t);

@@ -1,3 +1,4 @@
+import { BOOT_LENGTH, JACK_TIP } from '../engine/patchLeads.js';
 import { box, disc, line, metal } from './workshopHardware.js';
 import { panelGrad } from './lighting.js';
 
@@ -81,11 +82,11 @@ export function boot(g, x, y, r, color, type, source, loose = false) {
   if (source) g.scale(1, -1);
   const w = (type === 'VGA' || type === 'DB25' ? 2.5 : 1.44) * r;
   const body = panelGrad(g, -w / 2, -r, w, r * 2, '#343c49', '#6a7584', '#141820');
-  box(g, -r * 0.37, -r * 1.55, r * 0.74, r, 1, color, '#0b0e12');
+  box(g, -r * 0.37, -r * BOOT_LENGTH, r * 0.74, r, 1, color, '#0b0e12');
   box(g, -w / 2, -r * 1.2, w, r * 1.73, 0.22 * r, body, '#08090c', 1.5);
   if (loose && (type === 'TRS' || type === 'TS')) {
     const nose = panelGrad(g, 0, 0, r, r, '#f0d188', '#a06b2d', '#ae813f');
-    box(g, -r * 0.27, 0, r * 0.54, 1.78 * r, r * 0.2, nose, '#22180e');
+    box(g, -r * 0.27, 0, r * 0.54, JACK_TIP * r, r * 0.2, nose, '#22180e');
     for (const dy of type === 'TS' ? [1.3] : [0.85, 1.3]) {
       box(g, -r * 0.25, dy * r, r * 0.5, 0.14 * r, 0, '#1d2025');
     }

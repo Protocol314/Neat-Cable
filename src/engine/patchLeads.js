@@ -2,6 +2,10 @@ import { layParticlesPolyline } from './cable.js';
 import { integrate } from './physics/verlet.js';
 import { solveConstraints } from './physics/constraints.js';
 
+// Maximum lengths in units of the port radius, shared with the plug artwork.
+export const JACK_TIP = 1.78;
+export const BOOT_LENGTH = 1.55;
+
 // All dimensions are CSS pixels in the lower half of the cabinet. The
 // artwork, keyboard hit areas and pointer hit tests use this same layout.
 export function patchLayout(spec, w, h) {
@@ -14,14 +18,17 @@ export function patchLayout(spec, w, h) {
   const bottom = h - top;
   const mid = h / 2;
   const gap = bottom - top;
+  // Allow a finger to start just beyond the metal tip or the strain relief.
+  const reach = radius * JACK_TIP + 5;
+  const inputY = bottom - Math.max(22, radius * BOOT_LENGTH + 4);
   const sources = spec.leads.map((_, i) => {
     const x = center(i);
     const y = top + gap * (0.44 + (i % 2) * 0.09);
-    return { x, y: top, tip: y, box: { x: x - pitch / 2 + 1, y: 3, w: pitch - 2, h: y + 16 } };
+    return { x, y: top, tip: y, box: { x: x - pitch / 2 + 1, y: 3, w: pitch - 2, h: y + reach - 3 } };
   });
   const inputs = spec.leads.map((_, i) => {
     const x = center(spec.inputs.indexOf(i));
-    const box = { x: x - pitch / 2 + 1, y: bottom - 22, w: pitch - 2, h: top + 19 };
+    const box = { x: x - pitch / 2 + 1, y: inputY, w: pitch - 2, h: h - 3 - inputY };
     // TAKE appears above a seated BNC connector. Make the flag and the
     // entire lower panel one target once the broadcast switcher is armed.
     const takeY = bottom - radius - 20;
@@ -32,7 +39,8 @@ export function patchLayout(spec, w, h) {
   const trays = ['FIBER', 'COPPER'].map((type, i) => ({
     type, x: edge + (trayWidth + 12) * i, y: mid - 23, w: trayWidth, h: 46,
   }));
-  return { w, h, edge, pitch, top, bottom, mid, radius, sources, inputs, trays };
+  const trayLabelY = Math.min(top + radius + 19, trays[0].y - 12);
+  return { w, h, edge, pitch, top, bottom, mid, radius, sources, inputs, trays, trayLabelY };
 }
 
 export function zoneAt(zones, x, y) {
@@ -51,8 +59,10 @@ export function wireShape(board, layout, i) {
   const stop = { x: end.x, y: end.y - radius };
   const span = stop.y - start.y;
   if (board.clipped.has(i)) {
-    const bend = span * 0.13;
-    return [start, { x, y: mid + bend }, { x: stop.x, y: mid + bend }, stop];
+    // Straight runs enter and leave the rail. Two extra control points
+    // keep the smoothing spline's sideways bend behind its cover.
+    return [start, { x, y: mid - 9 }, { x, y: mid },
+      { x: stop.x, y: mid }, { x: stop.x, y: mid + 9 }, stop];
   }
   // A relaxed, vertical S with a small lateral bow. Loose ends stay in their
   // own columns so even six adjacent plugs remain separately selectable.

@@ -1,7 +1,7 @@
 import { navigate } from '../router.js';
 import { session } from '../../game/store.js';
 import { getPatchBoard } from '../../config/workshops.js';
-import { createPatchBoard, trayFor } from '../../game/patchBoard.js';
+import { createPatchBoard } from '../../game/patchBoard.js';
 import { createTimer, formatMs, formatResult } from '../../game/timer.js';
 import { patchLayout } from '../../engine/patchLeads.js';
 import { liveDeck } from '../../render/workshopDeck.js';
@@ -10,6 +10,7 @@ import { getSettings, updateSettings, recordPatch, isProgressPersistent } from '
 import { sfx, setSoundEnabled } from '../../audio/sfx.js';
 import { createPatchSynth } from '../../audio/patchSynth.js';
 import { buildResultCard } from '../shareCard.js';
+import { instruction, trayPrompt, waitingFor } from '../patchHints.js';
 import { patchControls } from '../patchControls.js';
 import '../../styles/workshops.css';
 
@@ -24,28 +25,6 @@ function button(text, action) {
   const el = element('button', 'btn btn--small', text);
   el.addEventListener('click', action);
   return el;
-}
-
-function instruction(board) {
-  const { spec, selected, phase } = board;
-  const lead = spec.leads[selected];
-  if (phase === 'done') return 'All systems online.';
-  if (phase === 'take') return 'Which input carries ' + spec.leads[spec.take].out + '? Press TAKE on that input.';
-  if (phase === 'tray') {
-    return lead ? lead.out + ' · ' + lead.type + ' → ' + trayFor(lead) + ' tray'
-      : 'Select each output and clip it into the right tray.';
-  }
-  if (lead) {
-    const owner = board.owner(selected);
-    if (owner === selected) return lead.out + ' → ' + lead.input + ' · Linked';
-    if (owner !== -1) return lead.input + ' is occupied by ' + spec.leads[owner].out + '. Free it first.';
-    return lead.out + ' → ' + lead.input + ' · ' + lead.type;
-  }
-  if (board.routes.some((port, i) => port != null && port !== i)) {
-    const open = spec.leads.some((_, i) => board.routes[i] != null && board.owner(i) < 0);
-    return open ? 'Move a plug marked ! to its free input.' : 'Select a plug marked ! and press Unplug to free its input.';
-  }
-  return 'Drag a plug to its input, or tap a plug and then an input.';
 }
 
 export function mount(root, params = {}) {
@@ -162,11 +141,13 @@ export function mount(root, params = {}) {
   function refresh(keyboard, message, failed = false) {
     const { selected, complete, phase } = board;
     const count = phase === 'tray' ? board.clipped.size : board.linked;
-    progress.textContent = (phase === 'tray' ? 'CLIP ' : '') + count + '/' + spec.cableCount;
+    progress.textContent = phase === 'take' ? 'TAKE'
+      : (phase === 'tray' ? 'CLIP ' : '') + count + '/' + spec.cableCount;
     status.textContent = message || instruction(board);
     status.classList.toggle('patch__status--error', failed);
     status.classList.toggle('patch__status--done', complete);
     unplug.hidden = phase !== 'patch' || selected == null || board.routes[selected] == null;
+    unplug.classList.toggle('btn--primary', board.blockedStep()?.action === 'unplug');
     cancel.hidden = selected == null;
     sound.hidden = complete;
     reset.disabled = back.disabled = complete;
@@ -205,13 +186,18 @@ export function mount(root, params = {}) {
       return;
     }
     const selected = board.selected;
+    if (kind === 'tray' && board.phase === 'tray' && selected == null) {
+      return refresh(false, trayPrompt(board, id));
+    }
     const result = kind === 'input' ? board.connect(id) : kind === 'take' ? board.take(id)
       : kind === 'tray' ? board.clip(id) : board.unplug() ? 'unplugged' : 'idle';
     if (result === 'idle') return;
     if (result === 'occupied') {
       const occupant = board.owner(id);
       sfx('dull');
-      return refresh(false, spec.leads[id].input + ' is occupied by ' + spec.leads[occupant].out + '.', true);
+      const hint = id === selected ? instruction(board)
+        : spec.leads[id].input + ' is occupied by ' + spec.leads[occupant].out + '.';
+      return refresh(false, hint, true);
     }
     clock.start(selectionTime ?? at);
     selectionTime = null;
@@ -229,9 +215,7 @@ export function mount(root, params = {}) {
       return;
     }
     sfx(result === 'unplugged' ? 'pop' : 'click');
-    const statusText = result === 'linked' && board.phase === 'patch' && spec.leads[selected].needs.length
-      && !board.signals()[selected] ? 'Connected. Waiting for the upstream signal.' : '';
-    refresh(keyboard, statusText);
+    refresh(keyboard, result === 'linked' && board.phase === 'patch' ? waitingFor(board, selected) : '');
     if (synth) synth.sync(signals, false);
   }
 

@@ -43,7 +43,7 @@ Open **WORKSHOPS** for **10 timed puzzles** across five rooms. Pick any board. E
 | Modular Synth | S1 Night Shift · S2 Orbit Clock | Add a beat, bass and melody one lead at a time. Finish to hear a short ending. **Sound off** keeps the visual cues. |
 | Data Center | D1 Rack Pair · D2 Spine Link | Connect the racks, then clip each LC lead into **FIBER** and each RJ45 lead into **COPPER**. |
 
-Each output has a fixed lead. Drag the plug to an input or tap the output and then the input. A **!** marks a misplaced plug. Move it to the free input or use **Unplug** to open up a swap. On a keyboard, use the arrow keys to move between controls, `Enter` to choose, `Delete` to unplug and `Esc` to cancel.
+Each output has a fixed lead. Drag the plug to an input or tap the output and then the input. A **!** marks a misplaced plug. If the input you need is occupied, **MOVE** marks the plug to move first. When two plugs block each other, use the highlighted **Unplug** button to free one. On a keyboard, use the arrow keys to move between controls, `Enter` to choose, `Delete` to unplug and `Esc` to cancel.
 
 Choose **COLOR** or **MONO** before starting. The timer stops at the last required action, including a live cut or the final tray clip. The synth ending adds no time. Each board has separate best times per palette. Finish in MONO with no mistakes and the fewest moves for **★ PERFECT NEAT**. Workshop clears leave the 24-stage course, runs and daily streak unchanged.
 

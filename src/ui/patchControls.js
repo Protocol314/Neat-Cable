@@ -110,10 +110,15 @@ export function patchControls(surface, board, command, redraw) {
     if (current?.button.hasPointerCapture(current.pointer)) current.button.releasePointerCapture(current.pointer);
   }
 
+  function releasedInside(button, e) {
+    const { left, top, right, bottom } = button.getBoundingClientRect();
+    return e.clientX >= left && e.clientX < right && e.clientY >= top && e.clientY < bottom;
+  }
+
   function up(e) {
     if (!press || press.pointer !== e.pointerId) return;
     move(e);
-    const { kind, id, lead, start, moved } = press;
+    const { button, kind, id, lead, start, moved } = press;
     const dragged = drag != null, target = hover;
     clearGesture();
     // Charge the entire last drag (or press) through pointer release.
@@ -121,8 +126,10 @@ export function patchControls(surface, board, command, redraw) {
     if (dragged && target != null) {
       if (board.selected !== lead) command('source', lead, start, false);
       command(board.phase === 'tray' ? 'tray' : 'input', target, released, false);
-    } else if (!moved && !dragged) command(kind, id, kind === 'source' ? start : released, false);
-    else redraw();
+    } else if (!dragged && (!moved || releasedInside(button, e))) {
+      // A wobble on a socket, TAKE or a tray can still end on the same control.
+      command(kind, id, kind === 'source' ? start : released, false);
+    } else redraw();
   }
 
   function cancel(e) {
