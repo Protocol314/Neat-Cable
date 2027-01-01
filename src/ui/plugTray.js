@@ -57,6 +57,8 @@ export function createPlugTray(host, game, camera, input, tags) {
     if (!compact) {
       layout = null;
       summary.textContent = listLabel;
+      summary.setAttribute('aria-label', listLabel);
+      host.classList.remove('play-root--stack-zoom');
       return;
     }
     const anchor = input.state.selected?.cable ?? input.state.grabbed?.cable;
@@ -64,6 +66,7 @@ export function createPlugTray(host, game, camera, input, tags) {
     const recent = cables.indexOf(anchor ?? lastCable);
     const keep = anchor || (layout && recent >= first && recent < first + layout.size);
     layout = plugTrayLayout(camera.vw, camera.vh, cables.length, zoomTop);
+    host.classList.toggle('play-root--stack-zoom', layout.stackZoom);
     const { inline, left, top, columns, rows, size, pages, pairWidth, pairHeight, gap } = layout;
     page = Math.floor((keep ? recent : first) / size);
     summary.textContent = inline ? 'List' : listLabel;
@@ -75,7 +78,7 @@ export function createPlugTray(host, game, camera, input, tags) {
     tray.style.gap = gap + 'px';
     navigation.hidden = pages === 1;
     dirty = true;
-    return top;
+    return layout;
   }
 
   function renderPage() {

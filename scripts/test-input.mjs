@@ -401,6 +401,15 @@ test('zoom follows the closest target and offscreen labels keep separate touch a
   assert.deepEqual(camera.worldToScreen(far.x, far.y), { x: 160, y: 284 });
 });
 
+test('Plugging 24 keeps the C05 guide above E05 in either target order', () => {
+  const lower = { x: 97, y: 202 }, upper = { x: 99, y: 182 };
+  for (const points of [[lower, upper], [upper, lower]]) {
+    const buttons = placeTargets(points, 320, 480, 64);
+    assert(buttons[points.indexOf(upper)].y + 22 < upper.y);
+    assert(buttons[points.indexOf(lower)].y - 22 > lower.y);
+  }
+});
+
 test('moving away on pointer-up does not lock a stale preview', (t) => {
   const { game, cable, loose, goal, input, pointer } = firstBoot(t);
   pointer('pointerdown', loose);
@@ -437,7 +446,7 @@ for (const kind of ['occupied', 'mismatched']) {
 }
 
 test('Plugging accepts either end first via touch taps and drags across all 24 stages', () => {
-  for (const [w, h] of [[320, 480], [480, 290]]) {
+  for (const [w, h] of [[320, 480], [480, 290], [320, 290]]) {
     for (const spec of COURSE_LEVELS) {
       const game = loadLevel(spec, 'plugging', false);
       game.settle();
@@ -446,7 +455,7 @@ test('Plugging accepts either end first via touch taps and drags across all 24 s
       camera.fitWorld(game.level.world);
       const tray = plugTrayLayout(w, h, spec.cableCount);
       const { top, left, gap, pairWidth, pairHeight } = tray;
-      camera.fitTouchBoard(boardBounds(game, { includeCurves: true }), top, game.level.ports);
+      camera.fitTouchBoard(boardBounds(game, { includeCurves: true }), top, game.level.ports, tray.sideInset);
       const canvas = new Canvas();
       const input = attachInput({ canvas, camera, game });
       const touch = (clientX, clientY) => ({ pointerType: 'touch', pointerId: 1, button: 0, clientX, clientY });

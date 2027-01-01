@@ -5,9 +5,11 @@ const PAIR_WIDTH = 90;
 
 /** A short landscape screen shares its bottom row with the list and zoom. */
 export function plugTrayLayout(width, height, count, zoomTop = height - 58) {
-  const inline = height < 400 && width >= 370;
+  // Short, narrow windows have too little board height for two rows of tools.
+  const stackZoom = height < 350 && width >= 320 && width < 370;
+  const inline = stackZoom || (height < 400 && width >= 370);
   const start = inline ? 66 : 6;
-  const available = width - start - (inline ? 112 : 6);
+  const available = width - start - (stackZoom ? 62 : inline ? 112 : 6);
   const across = Math.floor((available + PAIR_GAP) / (PAIR_WIDTH + PAIR_GAP));
   const maxColumns = Math.max(1, across);
   const maxRows = Math.max(maxColumns === 1 ? 2 : 1, Math.floor((height - 88) / 180));
@@ -23,7 +25,8 @@ export function plugTrayLayout(width, height, count, zoomTop = height - 58) {
   // Anchor to the measured zoom controls, which include the phone's safe area.
   const bottom = inline ? zoomTop + 52 : zoomTop - 8;
   const top = bottom - rows * PAIR_HEIGHT - (rows - 1) * PAIR_GAP;
-  return { inline, left, top, columns, rows, size, pages, pairWidth, pairHeight: PAIR_HEIGHT, gap: PAIR_GAP };
+  const sideInset = stackZoom ? 60 : 10;
+  return { inline, stackZoom, sideInset, left, top, columns, rows, size, pages, pairWidth, pairHeight: PAIR_HEIGHT, gap: PAIR_GAP };
 }
 
 /** Keep the current group until all its pairs are finished. Wrap past solved groups. */

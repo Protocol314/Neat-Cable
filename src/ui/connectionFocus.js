@@ -3,28 +3,61 @@ import { isEndCorrect } from '../game/winCheck.js';
 
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+const separate = (p, q) => Math.abs(p.x - q.x) >= 70 || Math.abs(p.y - q.y) >= 50;
+
+// Plan both labels together. A short line drawn towards the other socket
+// can run straight through its ring, especially on adjacent rack rows.
+function placePair([a, b], [first, second]) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const span = Math.max(1, Math.hypot(dx, dy));
+  function cost(x, y) {
+    const inward = (x * dx + y * dy) / span;
+    return Math.hypot(x, y) + 2 * Math.max(0, inward);
+  }
+  let best = Infinity, pair;
+  for (const p of first.clear) {
+    const left = cost(p.x - a.x, p.y - a.y);
+    if (left >= best) continue;
+    for (const q of second.clear) {
+      // Keep the labels in socket order along the axis joining the ports.
+      if (!separate(p, q) || (q.x - p.x) * dx + (q.y - p.y) * dy < 0) continue;
+      const score = left + cost(b.x - q.x, b.y - q.y);
+      if (score < best) {
+        best = score;
+        pair = [p, q];
+      }
+    }
+  }
+  return pair;
+}
 
 /** Place destination buttons, including a spare, leaving sockets tappable. */
 export function placeTargets(points, width, height, bottomInset) {
   const left = 40, right = width - 40, top = 136;
   const bottom = Math.max(top, height - bottomInset - 26);
-  const placed = [];
-  for (const point of points) {
-    const { x, y } = point;
+  const choices = points.map(({ x, y }) => {
     const outside = x < 0 || x > width || y < 52 || y > height;
     const arrow = outside ? ARROWS[(Math.round(Math.atan2(y - height / 2, x - width / 2) * 4 / Math.PI) + 8) % 8] : '';
     const above = y > top + 52 ? -56 : 56;
-    const offsets = [[0, above], [0, -above], [-68, 0], [68, 0], [-72, above], [72, above]];
+    const offsets = [[0, above], [0, -above], [-68, 0], [68, 0], [-72, above], [72, above], [-72, -above], [72, -above]];
     const candidates = offsets.map(([dx, dy]) => ({
-      x: clamp(x + dx, left, right), y: clamp(y + dy, top, bottom),
+      x: clamp(x + dx, left, right), y: clamp(y + dy, top, bottom), arrow,
     }));
     // A panned-out target can project onto the same edge as the other target.
     for (const px of [left, right]) {
-      for (const py of [top, bottom]) candidates.push({ x: px, y: py });
+      for (const py of [top, bottom]) candidates.push({ x: px, y: py, arrow });
     }
-    const free = candidates.filter((p) => placed.every((q) => Math.abs(p.x - q.x) >= 70 || Math.abs(p.y - q.y) >= 50));
-    const pos = free.find((p) => points.every((q) => Math.abs(p.x - q.x) >= 40 || Math.abs(p.y - q.y) >= 32));
-    placed.push({ ...(pos ?? free[0]), arrow });
+    const clear = candidates.filter((p) => points.every((q) => Math.abs(p.x - q.x) >= 40 || Math.abs(p.y - q.y) >= 32));
+    return { candidates, clear, arrow };
+  });
+  if (points.length === 2 && choices.every((choice) => !choice.arrow)) {
+    const pair = placePair(points, choices);
+    if (pair) return pair;
+  }
+  const placed = [];
+  for (const { clear, candidates } of choices) {
+    const free = (p) => placed.every((q) => separate(p, q));
+    placed.push(clear.find(free) ?? candidates.find(free) ?? candidates[0]);
   }
   return placed;
 }
@@ -101,11 +134,17 @@ export function createConnectionFocus(host, game, camera, input, compactView) {
   });
 
   function arrange() {
-    const points = targets.map((port) => camera.worldToScreen(port.x, port.y));
+    // Reserve both positions after one end is seated. Only the remaining
+    // targets get buttons, and the other label stays on its original side.
+    const { cable } = current;
+    const ports = game.level.mode === 'plugging' && !cable.alternatePortId
+      ? [game.portsById.get(cable.portAId), game.portsById.get(cable.portBId)] : targets;
+    const points = ports.map((port) => camera.worldToScreen(port.x, port.y));
     const positions = placeTargets(points, camera.vw, camera.vh, bottomInset);
     guides.forEach(({ line, button }, i) => {
       const port = targets[i];
-      const pos = positions[i];
+      const index = ports.indexOf(port);
+      const pos = positions[index];
       const visible = port && (compactView.matches || pos.arrow);
       button.hidden = !visible;
       line.hidden = !visible || !!pos?.arrow;
@@ -118,7 +157,7 @@ export function createConnectionFocus(host, game, camera, input, compactView) {
       button.style.left = pos.x + 'px';
       button.style.top = pos.y + 'px';
       if (!line.hidden) {
-        const { x, y } = points[i];
+        const { x, y } = points[index];
         line.style.left = x + 'px';
         line.style.top = y + 'px';
         line.style.width = Math.hypot(pos.x - x, pos.y - y) + 'px';

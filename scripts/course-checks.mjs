@@ -79,7 +79,7 @@ export function assertMobileInputs(spec, mode) {
   const alwaysShow = !plugging && !!(lesson || spec.courseGroup);
   const sizes = [[320, 568], [360, 800], [390, 844], [568, 320]];
   if (alwaysShow || plugging) sizes.push([320, 480], [360, 640], [480, 290]);
-  if (plugging) sizes.push([320, 290], [375, 667], [390, 400], [370, 320], [844, 390]);
+  if (plugging) sizes.push([320, 290], [375, 667], [390, 400], [370, 320], [370, 290], [369, 349], [844, 390]);
   for (const [w, h] of sizes) {
     const context = spec.id + ' ' + mode + ' ' + w + '×' + h;
     const camera = createCamera();
@@ -93,7 +93,7 @@ export function assertMobileInputs(spec, mode) {
     const mapHeight = Math.max(58, Math.min(150, Math.round(mapWidth * world.h / world.w)));
     const zoomTop = h - 58 - (map ? mapHeight + 8 : 0);
     const controlsTop = tray?.top ?? zoomTop;
-    if (lesson || spec.courseGroup) camera.fitTouchBoard(portArea, controlsTop, plugging ? game.level.ports : null);
+    if (lesson || spec.courseGroup) camera.fitTouchBoard(portArea, controlsTop, plugging ? game.level.ports : null, tray?.sideInset);
     const project = (p) => camera.worldToScreen(p.x, p.y);
     if (tray) {
       const right = tray.left + tray.columns * tray.pairWidth + (tray.columns - 1) * tray.gap;
@@ -112,7 +112,8 @@ export function assertMobileInputs(spec, mode) {
         const span = Math.max(...devices.map(d => d.x + d.w)) - Math.min(...devices.map(d => d.x));
         assert(span * camera.zoom > 240, context + ' small introductory board');
       }
-      assert(tray.inline ? tray.left >= 62 && right <= w - 106 : bottom <= zoomTop, context);
+      assert(tray.inline ? tray.left >= 62 && right <= w - (tray.stackZoom ? 56 : 106) : bottom <= zoomTop, context);
+      if (tray.stackZoom) assert(controlsTop >= 220, context + ' board height');
     }
     if (alwaysShow || tray) {
       const center = camera.worldToScreen(portArea.x + portArea.w / 2, portArea.y + portArea.h / 2);
@@ -142,6 +143,7 @@ export function assertMobileInputs(spec, mode) {
       const marker = handles?.get(end.id);
       if (tray) {
         assert(end.y >= 104 && end.y < controlsTop, key + ' obscured plug');
+        if (tray.stackZoom) assert(end.x < w - 56, key + ' plug under zoom');
       } else if (marker) {
         const half = looseHandleWidth(h) / 2;
         assert(controls.every((box) => marker.x + half <= box.left || marker.x - half >= box.right
@@ -172,6 +174,19 @@ export function assertMobileInputs(spec, mode) {
         }
       }
       const buttons = placeTargets(targets, w, h, bottom);
+      if (tray && targets.length === 2) {
+        const [a, b] = targets, [p, q] = buttons;
+        assert((q.x - p.x) * (b.x - a.x) + (q.y - p.y) * (b.y - a.y) >= 0, key + ' inverted labels');
+        for (const [from, to, other] of [[a, p, b], [b, q, a]]) {
+          const dx = to.x - from.x, dy = to.y - from.y;
+          const length = Math.hypot(dx, dy);
+          assert(length <= 96, key + ' distant guide');
+          // Project the other socket onto the guide. Its ring must stay clear.
+          const x = other.x - from.x, y = other.y - from.y;
+          const t = Math.max(0, Math.min(1, (x * dx + y * dy) / (length * length)));
+          assert(Math.hypot(x - t * dx, y - t * dy) >= 7, key + ' guide across socket');
+        }
+      }
       for (const [index, p] of buttons.entries()) {
         assert(p.x >= 32 && p.x <= w - 32 && p.y >= 124 && p.y <= h - bottom - 22, key);
         assert(buttons.slice(index + 1).every((q) => Math.abs(p.x - q.x) >= 64 || Math.abs(p.y - q.y) >= 44), key);

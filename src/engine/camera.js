@@ -93,7 +93,7 @@ export function createCamera() {
     },
 
     /** Leave room for the selection bar at the top and zoom controls below. */
-    fitTouchBoard(region, controlsTop, sockets = null) {
+    fitTouchBoard(region, controlsTop, sockets = null, sideInset = 10) {
       const top = 118;
       const bottom = Math.max(72, cam.vh - controlsTop + 16);
       let side = 48;
@@ -106,7 +106,7 @@ export function createCamera() {
           if (port.correctCableId) radius = Math.max(radius, Math.abs(port.x - center));
         }
         const socketZoom = (cam.vw / 2 - side) / Math.max(1, radius);
-        side = Math.max(10, (cam.vw - region.w * socketZoom) / 2);
+        side = Math.max(sideInset, (cam.vw - region.w * socketZoom) / 2);
         cam.minZoom = Math.min(cam.minZoom, Math.max(1, cam.vh - top - bottom) / Math.max(1, region.h));
       }
       cam.fitRegion(region, { left: side, right: side, top, bottom, touch: true });

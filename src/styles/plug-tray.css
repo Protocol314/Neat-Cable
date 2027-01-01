@@ -79,6 +79,13 @@
   .play-root--plugging .connection-picker > summary { min-height: 44px; min-width: 44px; }
   .play-root--plugging .selection-bar .btn { min-height: 44px; padding-inline: 7px; }
 }
-@media (max-height: 399px) and (min-width: 370px) {
+@media (max-height: 399px) {
   .play-root--plugging .connection-picker > summary { padding-inline: 8px; }
+}
+/* Keep the lower button anchored. The normal row fits below the port
+   guides as soon as the tray closes for a selection. */
+.play-root--stack-zoom:not(.has-focus) .play-zoom .btn:last-child {
+  position: absolute;
+  right: 0;
+  bottom: 50px;
 }

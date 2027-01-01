@@ -296,10 +296,10 @@ export function mount(root, params = {}) {
     }
     // Leave initially visible ports outside the drag edge-pan zone.
     const zoomTop = zoomControls.offsetTop;
-    const trayTop = looseHandles?.resize?.(compactView.matches, zoomTop);
+    const tray = looseHandles?.resize?.(compactView.matches, zoomTop);
     if (workArea) {
       if (compactView.matches) {
-        camera.fitTouchBoard(portArea, trayTop ?? zoomTop, trayTop == null ? null : game.level.ports);
+        camera.fitTouchBoard(portArea, tray?.top ?? zoomTop, tray ? game.level.ports : null, tray?.sideInset);
       } else camera.fitRegion(workArea);
     }
     fitted = host.clientWidth > 2 && host.clientHeight > 2;
