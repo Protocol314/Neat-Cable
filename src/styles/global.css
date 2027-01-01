@@ -105,6 +105,8 @@ h1, h2, h3, p { margin: 0; }
 .menu__buttons .btn { width: 100%; padding: 13px 18px; font-size: 16px; }
 .menu__daily { color: #80e2af; border-color: #315744; background: #14231f; }
 .menu__daily:hover { border-color: var(--ok); }
+.menu__workshops { color: #9cddfc; border-color: #304e62; background: #142029; }
+.menu__workshops:hover { border-color: #70bada; }
 .menu__progress { margin-top: 26px; font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); letter-spacing: 0.1em; }
 
 .menu__footer {
@@ -152,6 +154,11 @@ h1, h2, h3, p { margin: 0; }
   .menu__tag { margin-bottom: 5px; font-size: 13px; }
   .menu__progress, .menu__footer { margin-top: 6px; }
 }
+@media (max-height: 690px) {
+  .menu__buttons { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .menu__buttons .btn { grid-column: span 2; }
+  .menu__buttons .btn:nth-child(2), .menu__buttons .btn:nth-child(3) { grid-column: span 1; }
+}
 @media (max-height: 640px) {
   .screen.menu { gap: 4px; padding-block: 8px; }
   .menu__logo-canvas { max-width: 210px; }
@@ -161,7 +168,8 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (max-height: 460px) and (min-width: 480px) {
   .menu__logo-canvas, .menu__tag { display: none; }
-  .menu__buttons { display: grid; width: min(440px, 100%); grid-template-columns: 1fr 1fr; }
+  .menu__buttons { width: min(440px, 100%); }
+  .menu__buttons .btn:not(.btn--primary) { grid-column: span 1; }
 }
 
 /* Short fade when opening an external page. */

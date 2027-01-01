@@ -4,10 +4,12 @@ import { MODES } from '../../game/modes.js';
 import { startRun } from '../../game/runs.js';
 import { formatResult } from '../../game/timer.js';
 import { dailySpec, utcDay } from '../../gen/dailyChallenge.js';
-import { dailyStreak, getBest, getRunBest, getDailyBest } from '../../storage/progress.js';
+import { dailyStreak, getBest, getRunBest, getDailyBest, patchBest } from '../../storage/progress.js';
 import { parseChallenge } from '../../share/challengeLink.js';
 import { captureScene, initialBoard } from '../../share/capture.js';
 import { invalidateDeviceSprites } from '../../render/drawDevice.js';
+import { createPatchBoard } from '../../game/patchBoard.js';
+import { patchSnapshot } from '../../render/patchBay.js';
 import { drawRouting } from '../../render/drawRouting.js';
 import { createRoutingClips } from '../../engine/routingClips.js';
 import { CABLE_COLORS, segControl } from '../segControl.js';
@@ -28,6 +30,7 @@ function readout(label, value) {
 }
 
 function renderPreview({ spec, mode, mono }) {
+  if (mode === 'patch') return patchSnapshot(createPatchBoard(spec), mono);
   if (mode === 'routing') {
     const canvas = document.createElement('canvas');
     canvas.width = 640;
@@ -40,6 +43,7 @@ function renderPreview({ spec, mode, mono }) {
 }
 
 function personalBest({ spec, course, mono, mode }) {
+  if (mode === 'patch') return patchBest(spec, mono);
   if (course) return getRunBest(course, mono);
   if (spec.dailyDate) return getDailyBest(spec, mono);
   return getBest(spec.id, mode, mono);
@@ -69,9 +73,11 @@ export function mount(root, { hash } = {}) {
   const archived = day && day !== today;
   const kicker = element('div', 'challenge__header');
   const reference = course ? 'COURSE ' + course.range : day ? day + ' UTC'
+    : mode === 'patch' ? 'WORKSHOP ' + spec.code
     : mode === 'routing' ? 'BONUS' : 'COURSE ' + String(spec.index).padStart(2, '0');
   kicker.append(element('span', '', day ? 'DAILY CHALLENGE' : 'NEAT-CABLE'), element('span', '', reference));
   const title = element('h1', 'challenge__title', course ? course.title : spec.title);
+  if (mode === 'patch') kicker.firstChild.textContent = spec.roomTitle.toUpperCase();
   const subtitle = element('p', 'challenge__subtitle');
   const preview = element('div', 'challenge__preview');
   preview.setAttribute('aria-hidden', 'true');
@@ -121,7 +127,8 @@ export function mount(root, { hash } = {}) {
   start.addEventListener('click', () => {
     if (refreshDay()) return;
     sfx('ui');
-    if (mode === 'routing') navigate('routing', { challenge });
+    if (mode === 'patch') navigate('patch', { challenge });
+    else if (mode === 'routing') navigate('routing', { challenge });
     else if (course) navigate('play', { challenge, run: startRun(course, challenge.mono) });
     else navigate('play', { challenge });
   });

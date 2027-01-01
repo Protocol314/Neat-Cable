@@ -280,6 +280,30 @@ function saveTime(levelKey, mono, timeMs, mode = 'cleaning') {
   return generation() === epoch && bestTime(start) === time;
 }
 
+// Workbench records live in the same reset generation, isolated from
+// campaign, time attack and daily keys even when two boards share a title.
+function patchKey(spec) {
+  return 'workshop-' + spec.id + '@' + spec.recordRevision;
+}
+
+export function patchBest(spec, mono) {
+  const bucket = bucketKey(patchKey(spec), 'patch', mono ? 'mono' : 'color');
+  return bestTime(prefix(generation()) + bucket + ':');
+}
+
+export function recordPatch(spec, mono, elapsed, perfect) {
+  const time = normalizeTime(elapsed);
+  if (time == null) return null;
+  const previous = patchBest(spec, mono);
+  saveTime(patchKey(spec), mono, time, 'patch');
+  if (mono && perfect) savePerfect(patchKey(spec), 'patch');
+  return compareTime(time, previous, patchBest(spec, mono));
+}
+
+export function patchPerfect(spec) {
+  return hasPerfect(patchKey(spec), 'patch');
+}
+
 function dailyKey(spec) {
   if (dayNumber(spec?.dailyDate) === null || spec.id !== 'daily-' + spec.dailyDate
     || !Number.isInteger(spec.recordRevision) || spec.recordRevision < 1 || spec.recordRevision > 999999) return null;

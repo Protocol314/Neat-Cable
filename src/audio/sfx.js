@@ -10,20 +10,28 @@ let enabled = true;
 
 export function setSoundEnabled(v) {
   enabled = !!v;
+  if (master) master.gain.setTargetAtTime(enabled ? 0.32 : 0, ctx.currentTime, 0.012);
 }
 
 function ensureCtx() {
   if (!enabled) return null;
   if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return null;
-    ctx = new AC();
+    try { ctx = new AC(); } catch { return null; }
     master = ctx.createGain();
     master.gain.value = 0.32;
     master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
+}
+
+// Share the gesture-unlocked context, output level and mute control with the
+// workshop sequencer. It never creates a second AudioContext.
+export function soundBus() {
+  const context = ensureCtx();
+  return context ? { context, output: master } : null;
 }
 
 function tone({ freq = 440, freqEnd = 0, dur = 0.08, type = 'sine', gain = 0.25, when = 0 }) {

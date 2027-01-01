@@ -261,7 +261,10 @@ export function drawDeviceEffects(g, status, view, zoom, { now = 0, animate = fa
   const detail = zoom >= 0.28;
   function progress(unit) {
     if (!unit.online) return 0;
-    return animate && unit.startedAt !== null ? clamp((now - unit.startedAt) / BOOT_MS) : 1;
+    // Compare timestamps before subtracting. Fractional start times can
+    // round a completed boot down to 559.9999999999999 ms.
+    if (!animate || unit.startedAt === null || now >= unit.startedAt + BOOT_MS) return 1;
+    return clamp((now - unit.startedAt) / BOOT_MS);
   }
   for (const unit of status.units) {
     const d = unit.device;

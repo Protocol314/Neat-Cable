@@ -92,6 +92,12 @@ function drawHeader(g, { spec, runScore }, { scope, count, perfect }) {
     g.fillStyle = '#f0f2f5';
     g.font = '700 31px ' + MONO_FONT;
     g.fillText(spec.dailyDate + ' · ' + count, right, 94);
+  } else if (spec.workshop) {
+    g.fillStyle = spec.accent;
+    g.fillText(spec.roomTitle.toUpperCase(), right, 54, 560);
+    g.fillStyle = '#f0f2f5';
+    g.font = '700 30px ' + MONO_FONT;
+    g.fillText('WORKSHOP ' + spec.code + ' · ' + count, right, 94, 560);
   } else if (runScore) {
     g.fillText(scope + ' · ' + count, right, 54, 560);
     g.font = '700 29px ' + MONO_FONT;

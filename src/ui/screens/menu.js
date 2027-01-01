@@ -58,7 +58,8 @@ export function mount(root) {
   const settings = btn('SETTINGS', 'btn', () => { sfx('ui'); navigate('settings'); });
   const runs = btn('TIME ATTACK', 'btn', () => { sfx('ui'); navigate('runs'); });
   const daily = btn('DAILY CHALLENGE', 'btn menu__daily', () => { sfx('ui'); navigate('daily'); });
-  buttons.append(levels, runs, daily, settings);
+  const workshops = btn('WORKSHOPS', 'btn menu__workshops', () => { sfx('ui'); navigate('workshops'); });
+  buttons.append(levels, runs, daily, workshops, settings);
 
   const prog = document.createElement('div');
   prog.className = 'menu__progress';

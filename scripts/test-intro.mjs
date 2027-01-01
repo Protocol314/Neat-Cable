@@ -267,6 +267,10 @@ test('the static card and reduced motion skip boot, even on the winning frame', 
   assert(still.labels.includes('SYSTEM ONLINE'));
   assert.equal(still.moving, false);
   assert.deepEqual(readPanels(game, { animate: true, now: now + BOOT_MS }).labels, still.labels);
+  const start = 464.1;
+  for (const unit of game.equipment.units) unit.startedAt = start;
+  assert(readPanels(game, { animate: true, now: start + BOOT_MS - 0.1 }).labels.includes('BOOTING'));
+  assert.deepEqual(readPanels(game, { animate: true, now: start + BOOT_MS }).labels, still.labels);
 });
 
 for (const [stage, kind, count, starting, running] of [

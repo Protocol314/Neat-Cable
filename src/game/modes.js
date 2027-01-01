@@ -12,6 +12,13 @@
 
 /** @type {Record<string, {id: string, label: string, hint: string, timed: boolean, playable: boolean}>} */
 export const MODES = {
+  patch: {
+    id: 'patch',
+    label: 'Patch',
+    hint: 'Route each output to its input and bring the equipment online.',
+    timed: true,
+    playable: true,
+  },
   routing: {
     id: 'routing',
     label: 'Routing',

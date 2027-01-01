@@ -1,8 +1,12 @@
-/** Pointer regression coverage with the real First Boot level and no browser dependencies. */
+/** Course and workshop input regression coverage without browser dependencies. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { test } from 'node:test';
 import { setSoundEnabled } from '../src/audio/sfx.js';
+import { getPatchBoard } from '../src/config/workshops.js';
+import { createPatchBoard } from '../src/game/patchBoard.js';
+import { patchLayout } from '../src/engine/patchLeads.js';
+import { patchControls } from '../src/ui/patchControls.js';
 import { getLevel } from '../src/config/levels.js';
 import { createCamera } from '../src/engine/camera.js';
 import { attachInput } from '../src/engine/input.js';
@@ -64,6 +68,76 @@ function firstBoot(t) {
     game, cable, from, goal, loose: { ...game.endPos(cable, 1) }, pointer, tap, input, starts, outcomes,
   };
 }
+
+function workshopInput(t) {
+  let focused = null, now = 100;
+  t.mock.method(performance, 'now', () => now);
+  const controls = [], commands = [];
+  const board = createPatchBoard(getPatchBoard('remote-feed'));
+  const layout = patchLayout(board.spec, 304, 232);
+  class Zone extends EventTarget {
+    style = {};
+    setAttribute(name, value) { this[name] = value; }
+    setPointerCapture(id) { this.captured = id; }
+    hasPointerCapture(id) { return this.captured === id; }
+    releasePointerCapture() { this.captured = null; }
+    focus() { focused = this; }
+  }
+  const surface = Object.assign(new Canvas(), {
+    ownerDocument: { createElement: () => new Zone() },
+    append: el => controls.push(el),
+    classList: { add() {}, remove() {} },
+  });
+  const input = patchControls(surface, board, (...args) => commands.push(args), () => {});
+  input.resize(layout);
+  const plug = controls[1];
+  const start = layout.sources[1], goal = layout.inputs[1];
+  function pointer(type, pos, at, pointerId = 1) {
+    now = at;
+    const e = Object.assign(new Event(type), {
+      clientX: pos.x, clientY: pos.y, pointerId, isPrimary: pointerId === 1, pointerType: 'touch', button: 0,
+    });
+    (type === 'pointerdown' ? plug : surface).dispatchEvent(e);
+  }
+  return { input, board, layout, commands, plug, start, goal, pointer, focus: () => focused };
+}
+
+test('a workshop drag includes the full interval through the final release', t => {
+  const { pointer, start, goal, input, commands } = workshopInput(t);
+  pointer('pointerdown', start, 105);
+  pointer('pointermove', goal, 901);
+  assert.equal(input.pendingSince, 105);
+  pointer('pointerup', goal, 1032, 2);
+  assert.equal(commands.length, 0);
+  pointer('pointerup', goal, 1672);
+  assert.deepEqual(commands, [['source', 1, 105, false], ['input', 1, 1672, false]]);
+  assert.equal(input.pendingSince, null);
+});
+
+test('cancel, losing capture, rotation and releasing off-board cannot change a workshop cable', t => {
+  const { pointer, start, goal, input, layout, board, commands } = workshopInput(t);
+  for (const type of ['pointercancel', 'lostpointercapture', 'resize', 'pointerup']) {
+    pointer('pointerdown', start, 105);
+    pointer('pointermove', goal, 200);
+    if (type === 'resize') input.resize(layout);
+    else pointer(type, { x: -48, y: -22 }, 240);
+    pointer('pointerup', goal, 280);
+    assert(!input.drag && !input.pressing);
+    assert.equal(board.routes[1], 2);
+    assert.equal(commands.length, 0);
+  }
+});
+
+test('small finger movements are taps and keyboard focus follows the physical column', t => {
+  const { pointer, start, input, board, commands, focus } = workshopInput(t);
+  pointer('pointerdown', start, 100);
+  pointer('pointerup', { x: start.x + 7, y: start.y }, 170);
+  assert.deepEqual(commands, [['source', 1, 100, false]]);
+  board.select(1);
+  input.refresh(true);
+  assert.match(focus()['aria-label'], /^Input IN 2 /);
+  assert.equal(board.spec.leads[1].input, 'IN 1');
+});
 
 test('crowded touch handles leave room for controls and unmarked connectors', () => {
   const ends = [

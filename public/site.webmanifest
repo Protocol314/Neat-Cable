@@ -1,7 +1,7 @@
 {
   "name": "Neat-Cable | Cable Untangling Puzzle",
   "short_name": "Neat-Cable",
-  "description": "Untangle cables across 24 stages, try the Daily Challenge and invite a friend to beat your time.",
+  "description": "Untangle cables in 24 stages and 10 workshop puzzles. Try the Daily Challenge and invite a friend to beat your time.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d0f12",

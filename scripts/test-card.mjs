@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PATCH_BOARDS } from '../src/config/workshops.js';
 import { COURSE_LEVELS } from '../src/config/levels.js';
 import { TRAY_CHALLENGE } from '../src/game/modes.js';
 import { RUNS } from '../src/game/runs.js';
@@ -50,6 +51,15 @@ test('comparison card keeps the stage, palette, millisecond time and personal im
   const text = await render(result);
   for (const label of ['COURSE 09', 'Bench Switch', 'MONO', 'PERFECT NEAT!', '00:18.426', 'NEW BEST', 'IMPROVED 3.377s']) {
     assert(text.includes(label), label);
+  }
+});
+
+test('workshop cards keep their room, board, cable count, palette and exact time', async () => {
+  for (const spec of PATCH_BOARDS) {
+    const text = await render({ ...result, spec, mode: 'patch' });
+    for (const label of [spec.roomTitle.toUpperCase(), 'WORKSHOP ' + spec.code, spec.title,
+      spec.cableCount + ' CABLES', 'PATCH · MONO', '00:18.426', 'PERFECT NEAT!']) assert(text.includes(label), label);
+    assert.doesNotMatch(text, /COURSE 09/);
   }
 });
 

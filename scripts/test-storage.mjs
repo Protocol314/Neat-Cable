@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { COURSE_LEVELS } from '../src/config/levels.js';
 import { createTimer, formatMs, formatResult } from '../src/game/timer.js';
 import { RUNS, finishStage, startRun, nextStage } from '../src/game/runs.js';
+import { getPatchBoard } from '../src/config/workshops.js';
 import { resultMeta } from '../src/ui/resultMeta.js';
 
 const LEGACY_PROGRESS = 'neatcable.progress.v1';
@@ -36,6 +37,30 @@ let caseId = 0;
 const fresh = () => import('../src/storage/progress.js?case=' + (++caseId));
 const legacyProgress = (levels) => JSON.stringify({ v: 1, levels });
 const daySpec = (dailyDate, recordRevision = 1) => ({ dailyDate, id: 'daily-' + dailyDate, recordRevision });
+
+test('workshop records survive reload, isolate palettes and revisions and follow progress reset', async () => {
+  storage();
+  const p = await fresh();
+  const board = getPatchBoard('orbit-clock');
+  const stage = COURSE_LEVELS[0].id;
+  p.recordStage(stage, false, 3700);
+  assert.equal(p.recordPatch(board, true, 10250, true).label, 'FIRST CLEAR');
+  assert.equal(p.recordPatch(board, true, 9800, false).improvementMs, 450);
+  assert.equal(p.recordPatch(board, false, 8101, false).label, 'FIRST CLEAR');
+  const q = await fresh();
+  assert.equal(q.patchBest(board, true), 9800);
+  assert.equal(q.patchBest(board, false), 8101);
+  assert(q.patchPerfect(board));
+  const revision = { ...board, recordRevision: 2 };
+  assert(!q.patchPerfect(revision));
+  assert.equal(q.patchBest(revision, false), null);
+  assert.equal(q.getBest(stage, 'cleaning', false), 3700);
+  assert.equal(q.dailyStreak('2027-01-01'), 0);
+  assert.equal(q.totalCleared(), 1);
+  q.resetAllProgress();
+  assert.equal(p.patchBest(board, true), null);
+  assert(!p.patchPerfect(board));
+});
 
 test('daily personal bests persist separately by day, palette and layout without advancing the course', async () => {
   storage();

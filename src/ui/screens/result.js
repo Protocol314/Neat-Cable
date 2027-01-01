@@ -3,6 +3,7 @@ import { session } from '../../game/store.js';
 import { TRAY_CHALLENGE } from '../../game/modes.js';
 import { startRun } from '../../game/runs.js';
 import { resultMeta } from '../resultMeta.js';
+import { PATCH_BOARDS } from '../../config/workshops.js';
 import { COURSE_LEVELS } from '../../config/levels.js';
 import { formatResult, formatSeconds } from '../../game/timer.js';
 import { canvasToBlob } from '../../share/capture.js';
@@ -25,7 +26,9 @@ export function mount(root, { returnTo } = {}) {
   const courseIndex = COURSE_LEVELS.findIndex(({ id }) => id === r?.spec?.id);
   const routing = r?.mode === 'routing' && r.spec?.id === TRAY_CHALLENGE.id;
   const day = r?.spec?.dailyDate;
-  if (courseIndex < 0 && !routing && !day) {
+  const patchIndex = r?.mode === 'patch' ? PATCH_BOARDS.indexOf(r.spec) : -1;
+  const workshop = patchIndex >= 0;
+  if (courseIndex < 0 && !routing && !day && !workshop) {
     navigate('menu');
     return () => {};
   }
@@ -109,12 +112,25 @@ export function mount(root, { returnTo } = {}) {
     buttons.append(btn(run ? 'Retry run' : 'Retry', 'btn', () => {
       sfx('ui');
       if (run) navigate('play', { run: startRun(run.course, run.mono), challenge });
+      else if (workshop) navigate('patch', { id: spec.id, mono: r.mono, challenge });
       else if (routing) navigate('routing', { challenge });
       else navigate('play', { levelId: spec.id, mode, returnTo, challenge });
     }));
 
     const next = courseIndex >= 0 && COURSE_LEVELS[courseIndex + 1];
-    if (day) {
+    if (workshop) {
+      const following = PATCH_BOARDS[patchIndex + 1];
+      if (following) {
+        buttons.append(btn('Next →', 'btn btn--primary', () => {
+          sfx('ui');
+          navigate('patch', { id: following.id, mono: r.mono });
+        }));
+      }
+      buttons.append(btn('Workshops', following ? 'btn btn--ghost' : 'btn btn--primary', () => {
+        sfx('ui');
+        navigate('workshops', { focusId: spec.id });
+      }));
+    } else if (day) {
       buttons.append(btn('Daily Challenge', 'btn btn--primary', () => { sfx('ui'); navigate('daily'); }));
     } else if (run) {
       buttons.append(btn('Time Attack', 'btn btn--primary', () => {
@@ -132,7 +148,7 @@ export function mount(root, { returnTo } = {}) {
         navigate('levelSelect', { focusLevel: spec.id });
       }));
     }
-    buttons.append(btn('Menu', 'btn btn--ghost', () => { sfx('ui'); navigate('menu'); }));
+    if (!workshop) buttons.append(btn('Menu', 'btn btn--ghost', () => { sfx('ui'); navigate('menu'); }));
   }
 
   const link = challengeUrl(r);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { parseChallenge } from '../src/share/challengeLink.js';
 
 const dist = new URL('../dist/', import.meta.url);
 const assetDir = new URL('assets/', dist);
@@ -19,7 +20,14 @@ assert.equal(lock.packages[''].version, version);
 const tag = 'v' + version;
 const releases = 'https://github.com/Protocol314/Neat-Cable/releases/tag/';
 for (const file of ['README.md', 'README-KR.md']) {
-  const badge = readRoot(file).split('\n').find(line => line.includes('img.shields.io/badge/release-'));
+  const readme = readRoot(file);
+  const sample = readme.match(/\]\((https:\/\/[^)\s]+#challenge\/v1\/workshop\/[^)\s]+)\)/)?.[1];
+  assert(sample, file + ' is missing its playable workshop example');
+  const url = new URL(sample);
+  assert.equal(url.origin + '/', index.match(/<link rel="canonical" href="([^"]+)"/)?.[1]);
+  const challenge = parseChallenge(url.hash);
+  assert(challenge?.spec.workshop === 'synth' && challenge.targetMs == null, file + ' has a stale synth challenge');
+  const badge = readme.split('\n').find(line => line.includes('img.shields.io/badge/release-'));
   assert(badge?.includes('release-' + tag + '-') && badge.includes('](' + releases + tag + ')'),
     file + ' must link the ' + tag + ' release badge to its notes');
 }
@@ -29,6 +37,7 @@ const menu = readdirSync(assetDir).find(name => /^menu-.*\.js$/.test(name));
 assert(menu, 'missing menu chunk');
 const menuCode = readFileSync(new URL(menu, assetDir), 'utf8');
 assert(menuCode.includes(version) && menuCode.includes(releases), 'wrong menu version or release URL');
+assert(menuCode.includes('WORKSHOPS'), 'missing workshop menu entry');
 console.log('Verified ' + tag + ' in the package lock, READMEs, structured data and game menu.');
 
 for (const name of ['404.html', 'favicon.svg', 'og.jpg', 'robots.txt', 'sitemap.xml', 'site.webmanifest', '_headers']) {

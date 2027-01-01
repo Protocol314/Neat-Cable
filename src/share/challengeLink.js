@@ -1,4 +1,5 @@
 import { COURSE_LEVELS } from '../config/levels.js';
+import { getPatchBoard } from '../config/workshops.js';
 import { TRAY_CHALLENGE } from '../game/modes.js';
 import { RUNS } from '../game/runs.js';
 import { isDailyDate, dailySpec, utcDay } from '../gen/dailyChallenge.js';
@@ -18,6 +19,7 @@ function boardPath(spec, course, mode) {
     const revisions = course.levels.map(level => revision(level, mode)).join('-');
     return 'run/' + course.id + '/' + revisions;
   }
+  if (mode === 'patch') return 'workshop/' + spec.id + '/' + spec.recordRevision;
   if (spec.dailyDate) return 'daily/' + spec.dailyDate + '/' + revision(spec, mode);
   if (mode === 'routing') return 'bonus/' + TRAY_CHALLENGE.id + '/1';
   return 'stage/' + spec.id + '/' + revision(spec, mode);
@@ -40,12 +42,15 @@ export function parseChallenge(hash, today = utcDay()) {
   if (fields.length !== 6) return null;
   const [kind, id, layout, mode, palette, target] = fields;
   if (palette !== 'color' && palette !== 'mono') return null;
-  if (target !== '-' && (mode !== 'cleaning' || !/^(0|[1-9]\d{0,7})$/.test(target) || Number(target) > MAX_MS)) return null;
+  if (target !== '-' && (!['cleaning', 'patch'].includes(mode) || !/^(0|[1-9]\d{0,7})$/.test(target) || Number(target) > MAX_MS)) return null;
 
   let spec, course = null;
   if (kind === 'stage') {
     spec = COURSE_LEVELS.find(level => level.id === id);
     if (!spec || !(mode === 'cleaning' || mode === 'plugging' || (mode === 'practice' && spec.intro))) return null;
+  } else if (kind === 'workshop' && mode === 'patch') {
+    spec = getPatchBoard(id);
+    if (!spec) return null;
   } else if (kind === 'daily' && mode === 'cleaning') {
     if (!isDailyDate(id) || id > today) return null;
     spec = dailySpec(id);

@@ -41,7 +41,7 @@ export function mount(root) {
         (color) => setMonochrome(color === 'mono')),
     ),
     toggleRow(
-      'Sound', 'Synthesized clicks, pops and chimes.',
+      'Sound', 'Clicks, chimes and live synth patches.',
       () => getSettings().sound,
       (v) => { updateSettings({ sound: v }); setSoundEnabled(v); },
     ),
@@ -67,7 +67,7 @@ export function mount(root) {
   rn.textContent = 'Reset Progress';
   const rd = document.createElement('span');
   rd.className = 'setting-row__desc';
-  const resetDescription = 'Erase clears, best times, Time Attack records, daily streaks and challenge badges.';
+  const resetDescription = 'Erase clears, best times, Time Attack and workshop records, daily streaks and badges.';
   rd.textContent = resetDescription;
   resetText.append(rn, rd);
   const resetBtn = document.createElement('button');
